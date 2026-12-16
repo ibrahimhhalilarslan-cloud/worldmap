@@ -1,74 +1,317 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="tr">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>WorldMap - Dünya Haritası</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<style>
-* { box-sizing: border-box; }
-body {
-  margin: 0;
-  font-family: Arial, sans-serif;
-  background: #101827;
-  color: white;
-}
-header {
-  padding: 18px;
-  text-align: center;
-  background: #17263c;
-}
-header h1 { margin: 0; color: #42d9ff; }
-header p { margin-bottom: 0; color: #cbd5e1; }
-#map {
-  width: 100%;
-  height: 75vh;
-  min-height: 400px;
-}
-.info {
-  padding: 15px;
-  text-align: center;
-  color: #cbd5e1;
-}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071426">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>WorldMap — Dünyada yerini al</title>
+  <meta name="description" content="Dünya haritası 1 milyon piksele bölündü. Bir alan seç, logonu ve linkini haritaya yerleştir.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="WorldMap — Dünyada yerini al">
+  <meta property="og:description" content="Haritada piksel piksel yerini al: alan seç, logonu ve linkini yerleştir.">
+  <meta property="og:locale" content="tr_TR">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2338d7c1'/%3E%3Cstop offset='1' stop-color='%231685c9'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ccircle cx='32' cy='32' r='15' fill='none' stroke='%23071426' stroke-width='4'/%3E%3Cpath d='M17 32h30M32 17c-8 9-8 21 0 30M32 17c8 9 8 21 0 30' fill='none' stroke='%23071426' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://unpkg.com">
+  <link rel="preconnect" href="https://tile.openstreetmap.org">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <style>
+    :root{color-scheme:dark;--bg:#071426;--panel:#0c1d33;--line:#1c3552;--muted:#9bb0c8;--text:#f3f7fc;--accent:#39c6b3;--sold:#f5b54a}
+    *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif}
+    header{height:70px;padding:0 22px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:#08182b}
+    .brand{display:flex;align-items:center;gap:11px;font-weight:800;font-size:20px;letter-spacing:.2px}.logo{width:37px;height:37px;border-radius:12px;background:linear-gradient(135deg,#38d7c1,#1685c9);display:grid;place-items:center;font-size:21px}
+    .tag{color:var(--muted);font-size:12px}
+    main{max-width:1500px;margin:auto;padding:20px;display:grid;grid-template-columns:340px 1fr;gap:18px;min-height:calc(100vh - 70px)}
+    aside,.map-card{background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+    aside{padding:20px;display:flex;flex-direction:column;gap:18px;min-width:0}
+    h1{font-size:23px;line-height:1.2;margin:0 0 6px} .sub{color:var(--muted);margin:0;font-size:13px}
+    .search-wrap{display:flex;gap:8px}.search-wrap input{min-width:0;flex:1}
+    input{width:100%;background:#071426;border:1px solid #294461;border-radius:11px;padding:12px;color:var(--text);outline:none;font:inherit}
+    input:focus{border-color:var(--accent);box-shadow:0 0 0 3px #39c6b322}
+    button{border:0;border-radius:11px;padding:11px 14px;background:var(--accent);color:#05221f;font-weight:750;font:inherit;cursor:pointer}
+    button:hover{filter:brightness(1.08)}button.secondary{background:#17334f;color:#dce9f7;border:1px solid #294461}
+    button:disabled{opacity:.55;cursor:not-allowed;filter:none}
+    button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    .quick{display:flex;flex-wrap:wrap;gap:7px}.quick button{font-size:12px;padding:7px 10px}
+    .section-title{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#8fa8c2;font-weight:800;margin:0 0 8px}
+    .progress{height:8px;border-radius:99px;background:#122a44;overflow:hidden;margin:10px 0 6px}
+    .progress i{display:block;height:100%;width:0;background:var(--sold);border-radius:99px}
+    .stats{font-size:12px;color:var(--muted);margin:0;font-variant-numeric:tabular-nums}
+    .info{padding:15px;border:1px solid var(--line);border-radius:14px;background:#0a192b;min-height:150px;overflow-wrap:anywhere}
+    .info h2{font-size:18px;margin:0 0 6px}.info p{color:var(--muted);font-size:13px;margin:0 0 8px}
+    .rows{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:10px 0 12px;font-size:13px;font-variant-numeric:tabular-nums}
+    .rows dt{color:var(--muted)}.rows dd{margin:0;text-align:right;color:var(--text)}
+    .price{font-size:22px;font-weight:800;color:var(--accent);margin:2px 0 10px;font-variant-numeric:tabular-nums}
+    .code{display:block;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:#071426;border:1px solid #294461;border-radius:9px;padding:8px 10px;margin:6px 0 10px;color:#cfe1f3;user-select:all}
+    .btn-row{display:flex;gap:8px;flex-wrap:wrap}.btn-row button{flex:1;min-width:120px}
+    .owner-logo{width:84px;height:84px;object-fit:contain;background:#071426;border:1px solid #294461;border-radius:10px;margin:4px 0 10px;display:block}
+    a{color:var(--accent)}
+    .warn{color:#ffd28a!important}
+    .hint{font-size:12px;color:var(--muted);margin-top:auto}
+    .map-card{position:relative;min-height:560px}.map-top{position:absolute;z-index:500;top:14px;left:14px;right:14px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+    .map-pill{pointer-events:auto;background:#08182bef;border:1px solid #294461;border-radius:12px;padding:9px 12px;color:#dce9f7;font-size:12px;box-shadow:0 5px 20px #0004;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+    .dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+    #map{height:100%;min-height:560px;background:#0a1c30;cursor:crosshair}.leaflet-container{font:inherit}.leaflet-control-attribution{font-size:10px!important}
+    .status{color:var(--muted);font-size:12px;min-height:18px}
+    footer{padding:0 20px 18px;text-align:center;color:#7188a2;font-size:11px}
+    noscript p{margin:0;padding:14px 22px;background:#3a1d1d;color:#ffd9d9;text-align:center}
+    @media(max-width:850px){main{grid-template-columns:1fr;padding:12px;gap:12px}.map-card,#map{min-height:58vh}aside{order:0}.map-card{order:1}.hint{margin-top:0}header{padding:0 15px}.tag{display:none}}
+  </style>
 </head>
 <body>
-
-<header>
-<h1>🌍 WorldMap</h1>
-<p>Dünyayı keşfet, haritada yolculuğa çık!</p>
-</header>
-
-<div id="map"></div>
-
-<div class="info">
-Haritada istediğin yere dokun ve keşfet.
-</div>
-
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<noscript><p>Harita için JavaScript gerekli. Lütfen tarayıcında JavaScript'i etkinleştir.</p></noscript>
+<header><div class="brand"><div class="logo">🌐</div>WorldMap</div><div class="tag">Dünyada piksel piksel yerini al</div></header>
+<main>
+  <aside>
+    <div>
+      <h1>Dünyada yerini al.</h1>
+      <p class="sub">Haritayı 1.000 × 1.000 piksele böldük. Bir alan seç, logonu ve linkini yerleştir.</p>
+      <div class="progress" aria-hidden="true"><i id="bar"></i></div>
+      <p class="stats" id="stats"></p>
+    </div>
+    <div>
+      <p class="section-title">Konum ara</p>
+      <div class="search-wrap"><input id="search" aria-label="Konum ara" placeholder="Örn. İstanbul, Japonya..." autocomplete="off"><button id="searchBtn">Bul</button></div>
+      <div class="status" id="status" aria-live="polite"></div>
+    </div>
+    <div><p class="section-title">Hızlı keşif</p><div class="quick">
+      <button class="secondary" data-place="Türkiye">Türkiye</button><button class="secondary" data-place="İstanbul">İstanbul</button><button class="secondary" data-place="Paris">Paris</button><button class="secondary" data-place="Tokyo">Tokyo</button><button class="secondary" data-place="New York">New York</button>
+    </div></div>
+    <div><p class="section-title">Seçili alan</p><div class="info" id="info"></div></div>
+    <div class="hint">İpucu: Pikselleri net görmek için haritayı yakınlaştır. Bir köşeye dokun, sonra karşı köşeye dokunarak alanı büyüt.</div>
+  </aside>
+  <section class="map-card" aria-label="Etkileşimli dünya haritası">
+    <div class="map-top">
+      <div class="map-pill"><span><i class="dot" style="background:#39c6b3"></i>Müsait</span><span><i class="dot" style="background:#f5b54a"></i>Satıldı</span><span><i class="dot" style="background:#fff"></i>Seçili</span></div>
+      <div class="map-pill">OpenStreetMap</div>
+    </div>
+    <div id="map"></div>
+  </section>
+</main>
+<footer>Harita verisi © OpenStreetMap katkıda bulunanları · Arama OpenStreetMap Nominatim ile sağlanır.</footer>
+<script src="config.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
-const map = L.map('map').setView([20, 0], 2);
+(() => {
+  const status = document.getElementById('status');
+  const info = document.getElementById('info');
+  const searchInput = document.getElementById('search');
+  const fmt = n => Number(n).toLocaleString('tr-TR');
+  const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  attribution: '&copy; OpenStreetMap'
-}).addTo(map);
+  if (!window.L) {
+    status.textContent = 'Harita kütüphanesi yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.';
+    document.getElementById('map').innerHTML = '<div style="padding:30px;color:#fff">Harita yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.</div>';
+    return;
+  }
 
-map.on('click', function(e) {
-  const lat = e.latlng.lat.toFixed(4);
-  const lng = e.latlng.lng.toFixed(4);
+  // ---- Ayarlar (config.js) ----
+  const CFG = Object.assign({pixelPriceUsd: 1, currency: '$', paymentLink: '', contactEmail: '', snap: 10, sold: []}, window.WORLDMAP_CONFIG || {});
+  const GRID = 1000;                 // 1000 x 1000 piksel
+  const SNAP = (GRID % CFG.snap === 0) ? CFG.snap : 10;   // seçim birimi (piksel)
+  const CELLS = GRID / SNAP;
+  const UNIT = 360 / GRID;           // 1 piksel = 0.36 derece (Mercator karesi)
+  const TOTAL = GRID * GRID;
 
-  L.popup()
-    .setLatLng(e.latlng)
-    .setContent(
-      '<b>Keşfedilen Konum</b><br>' +
-      'Enlem: ' + lat + '<br>' +
-      'Boylam: ' + lng
-    )
-    .openOn(map);
-});
+  // ---- Mercator dönüşümleri: piksel karesi ekranda tam kare görünür ----
+  const yToLat = y => (2 * Math.atan(Math.exp(y * Math.PI / 180)) - Math.PI / 2) * 180 / Math.PI;
+  const latToY = lat => Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) * 180 / Math.PI;
+  const pxToLng = x => -180 + x * UNIT;
+  const pyToLat = y => yToLat(180 - y * UNIT);
+  function pixelBounds(x0, y0, x1, y1) { // x1,y1 dahil değil
+    return [[pyToLat(y1), pxToLng(x0)], [pyToLat(y0), pxToLng(x1)]];
+  }
+  function pixelAt(latlng) {
+    const px = Math.floor((latlng.lng + 180) / UNIT);
+    const py = Math.floor((180 - latToY(latlng.lat)) / UNIT);
+    return {px: Math.min(GRID - 1, Math.max(0, px)), py: Math.min(GRID - 1, Math.max(0, py))};
+  }
+  const cellOf = p => ({cx: Math.floor(p.px / SNAP), cy: Math.floor(p.py / SNAP)});
+
+  function safeUrl(u) {
+    try {
+      const url = new URL(String(u), location.href);
+      return (url.protocol === 'https:' || url.protocol === 'http:') ? url.href : '';
+    } catch (_) { return ''; }
+  }
+
+  // ---- Satılan alanlar ----
+  const soldBlocks = (CFG.sold || []).filter(s => s && [s.x, s.y, s.w, s.h].every(Number.isFinite));
+  const soldPixels = soldBlocks.reduce((sum, s) => sum + s.w * s.h, 0);
+  const overlapsSold = r => soldBlocks.some(s => r.x0 < s.x + s.w && r.x1 > s.x && r.y0 < s.y + s.h && r.y1 > s.y);
+  const soldAt = p => soldBlocks.find(s => p.px >= s.x && p.px < s.x + s.w && p.py >= s.y && p.py < s.y + s.h);
+
+  document.getElementById('stats').textContent = `${fmt(soldPixels)} / ${fmt(TOTAL)} piksel satıldı · Birim fiyat: ${CFG.currency}${fmt(CFG.pixelPriceUsd)} / piksel`;
+  document.getElementById('bar').style.width = Math.max(soldPixels > 0 ? 0.5 : 0, soldPixels / TOTAL * 100) + '%';
+
+  // ---- Harita ----
+  const worldBounds = [[-85.0511, -180], [85.0511, 180]];
+  const map = L.map('map', {preferCanvas: true, minZoom: 2, maxBounds: worldBounds, maxBoundsViscosity: 1}).setView([25, 10], 2);
+  map.createPane('logos').style.zIndex = 350;
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19, noWrap: true, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
+  }).addTo(map);
+
+  // Izgara çizgileri
+  const lines = [];
+  for (let k = 0; k <= CELLS; k++) {
+    const x = k * SNAP, y = k * SNAP;
+    lines.push([[pyToLat(0), pxToLng(x)], [pyToLat(GRID), pxToLng(x)]]);
+    lines.push([[pyToLat(y), -180], [pyToLat(y), 180]]);
+  }
+  const grid = L.polyline(lines, {color: '#39c6b3', weight: 1, opacity: .1, interactive: false}).addTo(map);
+  const gridOpacity = z => z >= 5 ? .35 : z >= 4 ? .25 : z >= 3 ? .16 : .09;
+  map.on('zoomend', () => grid.setStyle({opacity: gridOpacity(map.getZoom())}));
+  grid.setStyle({opacity: gridOpacity(map.getZoom())});
+
+  // Satılan alanlar
+  soldBlocks.forEach(s => {
+    const b = pixelBounds(s.x, s.y, s.x + s.w, s.y + s.h);
+    const logo = s.logo ? safeUrl(s.logo) : '';
+    if (logo) L.imageOverlay(logo, b, {pane: 'logos', interactive: false, alt: s.name || ''}).addTo(map);
+    L.rectangle(b, {color: '#f5b54a', weight: 1.5, opacity: .9, fillColor: '#f5b54a', fillOpacity: logo ? 0 : .12, interactive: false}).addTo(map);
+  });
+
+  // ---- Seçim ----
+  let anchor = null, selection = null, expanded = false, marker = null;
+  const selRect = L.rectangle([[0, 0], [0, 0]], {color: '#ffffff', weight: 2, fillColor: '#39c6b3', fillOpacity: .28, interactive: false});
+  const previewRect = L.rectangle([[0, 0], [0, 0]], {color: '#ffffff', weight: 1, dashArray: '4 4', fillColor: '#39c6b3', fillOpacity: .12, interactive: false});
+
+  function rectFromCells(a, b) {
+    const cx0 = Math.min(a.cx, b.cx), cx1 = Math.max(a.cx, b.cx), cy0 = Math.min(a.cy, b.cy), cy1 = Math.max(a.cy, b.cy);
+    return {x0: cx0 * SNAP, y0: cy0 * SNAP, x1: (cx1 + 1) * SNAP, y1: (cy1 + 1) * SNAP};
+  }
+  function drawSelection() {
+    if (!selection) { map.removeLayer(selRect); map.removeLayer(previewRect); return; }
+    selRect.setBounds(pixelBounds(selection.x0, selection.y0, selection.x1, selection.y1)).addTo(map);
+  }
+  function renderDefault() {
+    info.innerHTML = `<h2>Bir alan seç</h2><p>Haritada bir noktaya dokun. Daha büyük bir alan için karşı köşeye de dokun. Satılan alanlar sarı çerçeveli görünür ve üzerine dokununca sahibi görünür.</p><p>En küçük birim ${SNAP} × ${SNAP} piksel (${fmt(SNAP * SNAP)} piksel).</p>`;
+  }
+  function renderSelection() {
+    const w = selection.x1 - selection.x0, h = selection.y1 - selection.y0, count = w * h;
+    const price = count * CFG.pixelPriceUsd;
+    const code = `${selection.x0},${selection.y0},${w}x${h}`;
+    const canBuy = !!safeUrl(CFG.paymentLink);
+    const mail = CFG.contactEmail ? `<p>Sorular için: <span class="code" style="display:inline;padding:2px 6px">${escapeHtml(CFG.contactEmail)}</span></p>` : '';
+    info.innerHTML = `
+      <h2>Seçili alan</h2>
+      <dl class="rows">
+        <dt>Boyut</dt><dd>${fmt(w)} × ${fmt(h)} piksel</dd>
+        <dt>Toplam</dt><dd>${fmt(count)} piksel</dd>
+        <dt>Konum</dt><dd>x ${fmt(selection.x0)}, y ${fmt(selection.y0)}</dd>
+      </dl>
+      <div class="price">${escapeHtml(CFG.currency)}${fmt(price)}</div>
+      ${expanded ? '' : '<p>Daha büyük alan için karşı köşeye dokun.</p>'}
+      <p>Ödeme notuna bu kodu yaz:</p>
+      <span class="code">${escapeHtml(code)}</span>
+      <div class="btn-row">
+        <button data-action="buy" ${canBuy ? '' : 'disabled'}>${canBuy ? 'Satın al' : 'Satın alma yakında'}</button>
+        <button class="secondary" data-action="copy">Kodu kopyala</button>
+        <button class="secondary" data-action="clear">Temizle</button>
+      </div>
+      <p style="margin-top:10px">Ödemeden sonra logonu ve linkini bize gönder, alanını haritaya işleriz.</p>
+      ${mail}`;
+    info.dataset.code = code;
+  }
+  function renderOwner(s) {
+    const url = s.url ? safeUrl(s.url) : '';
+    const logo = s.logo ? safeUrl(s.logo) : '';
+    info.innerHTML = `
+      <h2>${escapeHtml(s.name || 'Satılmış alan')}</h2>
+      ${logo ? `<img class="owner-logo" src="${escapeHtml(logo)}" alt="${escapeHtml(s.name || '')} logosu">` : ''}
+      <p>${fmt(s.w)} × ${fmt(s.h)} piksel · x ${fmt(s.x)}, y ${fmt(s.y)}</p>
+      ${url ? `<p><a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer nofollow sponsored">Siteyi ziyaret et</a></p>` : ''}`;
+  }
+  function clearSelection() {
+    anchor = null; selection = null; expanded = false; drawSelection(); renderDefault();
+  }
+
+  map.on('click', e => {
+    const p = pixelAt(e.latlng);
+    const sold = soldAt(p);
+    if (sold && !anchor) { renderOwner(sold); status.textContent = ''; return; }
+    const cell = cellOf(p);
+    if (!anchor || expanded) {
+      const r = rectFromCells(cell, cell);
+      if (overlapsSold(r)) { status.textContent = 'Bu alan satılmış.'; return; }
+      anchor = cell; selection = r; expanded = false;
+      map.removeLayer(previewRect);
+      status.textContent = '';
+    } else {
+      const r = rectFromCells(anchor, cell);
+      if (overlapsSold(r)) { status.textContent = 'Seçimde satılmış alan var. Başka bir köşe dene.'; return; }
+      selection = r; expanded = true;
+      map.removeLayer(previewRect);
+      status.textContent = '';
+    }
+    drawSelection();
+    renderSelection();
+  });
+
+  map.on('mousemove', e => {
+    if (!anchor || expanded) return;
+    const r = rectFromCells(anchor, cellOf(pixelAt(e.latlng)));
+    if (overlapsSold(r)) { map.removeLayer(previewRect); return; }
+    previewRect.setBounds(pixelBounds(r.x0, r.y0, r.x1, r.y1)).addTo(map);
+  });
+  map.getContainer().addEventListener('mouseleave', () => map.removeLayer(previewRect));
+
+  info.addEventListener('click', async e => {
+    const btn = e.target.closest('button[data-action]');
+    if (!btn || btn.disabled) return;
+    const action = btn.dataset.action;
+    if (action === 'clear') { clearSelection(); status.textContent = ''; }
+    if (action === 'buy') {
+      const link = safeUrl(CFG.paymentLink);
+      if (link) window.open(link, '_blank', 'noopener');
+    }
+    if (action === 'copy') {
+      const code = info.dataset.code || '';
+      try { await navigator.clipboard.writeText(code); status.textContent = 'Kod kopyalandı.'; }
+      catch (_) {
+        const el = info.querySelector('.code');
+        if (el) { const range = document.createRange(); range.selectNodeContents(el); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(range); }
+        status.textContent = 'Kodu seçtim, kopyalayabilirsin.';
+      }
+    }
+  });
+
+  // ---- Arama ----
+  async function searchPlace(query) {
+    if (!query.trim()) { status.textContent = 'Lütfen bir yer adı yaz.'; searchInput.focus(); return; }
+    status.textContent = 'Konum aranıyor...';
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=tr&q=${encodeURIComponent(query)}`;
+      const response = await fetch(url, {headers: {'Accept': 'application/json'}});
+      if (!response.ok) throw new Error('Arama servisine ulaşılamadı.');
+      const results = await response.json();
+      if (!results.length) { status.textContent = 'Konum bulunamadı. Başka bir isim deneyebilirsin.'; return; }
+      const place = results[0];
+      const lat = Number(place.lat), lon = Number(place.lon);
+      if (place.boundingbox && place.boundingbox.length === 4) {
+        const [south, north, west, east] = place.boundingbox.map(Number);
+        if ([south, north, west, east].every(Number.isFinite)) map.fitBounds([[south, west], [north, east]], {maxZoom: 10, padding: [30, 30]});
+        else map.setView([lat, lon], 8);
+      } else map.setView([lat, lon], 8);
+      if (marker) map.removeLayer(marker);
+      marker = L.marker([lat, lon]).addTo(map).bindPopup(`<b>${escapeHtml(place.name || query)}</b>`).openPopup();
+      status.textContent = 'Konum bulundu. Alan seçmek için haritaya dokun.';
+    } catch (error) {
+      status.textContent = error.message || 'Bir hata oluştu. İnternet bağlantını kontrol et.';
+    }
+  }
+  document.getElementById('searchBtn').addEventListener('click', () => searchPlace(searchInput.value));
+  searchInput.addEventListener('keydown', e => { if (e.key === 'Enter') searchPlace(searchInput.value); });
+  document.querySelectorAll('[data-place]').forEach(button => button.addEventListener('click', () => {
+    searchInput.value = button.dataset.place;
+    searchPlace(button.dataset.place);
+  }));
+
+  renderDefault();
+  setTimeout(() => map.invalidateSize(), 250);
+})();
 </script>
-
 </body>
 </html>
-
