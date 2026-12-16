@@ -113,7 +113,7 @@
     <div id="map"></div>
   </section>
 </main>
-<footer>Ülke sınırları Natural Earth, yakın görünüm haritası © OpenStreetMap katkıda bulunanları. Arama OpenStreetMap Nominatim ile sağlanır.</footer>
+<footer>Ülke sınırları Natural Earth. İdari sınırlar geoBoundaries verilerinden yüklenir; ülkeye göre kaynak ve lisans koşulları değişebilir. Yakın görünüm haritası © OpenStreetMap katkıda bulunanları. Arama OpenStreetMap Nominatim ile sağlanır.</footer>
 <script src="config.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
@@ -146,7 +146,7 @@
   const pyToLat = y => yToLat(180 - y * UNIT);
   function pixelBounds(x0, y0, x1, y1) { return [[pyToLat(y1), pxToLng(x0)], [pyToLat(y0), pxToLng(x1)]]; }
   // Her idari bölge kendi yerel 1000×1000 piksel koordinat alanına sahiptir.
-  let activeCountry = null, activeRegion = null, adminLayer = null, adminRequest = 0;
+  let activeCountry = null, activeCountryBounds = null, activeRegion = null, adminLayer = null, adminRequest = 0;
   function pointInRing(point, ring) {
     let inside=false;
     for(let i=0,j=ring.length-1;i<ring.length;j=i++){
@@ -381,6 +381,7 @@
     const btn = e.target.closest('button[data-action]');
     if (!btn || btn.disabled) return;
     const action = btn.dataset.action;
+    if (action === 'regions-back') { activeRegion=null; clearSelection(); if(activeCountryBounds) map.fitBounds(activeCountryBounds,{padding:[28,28],maxZoom:6}); info.innerHTML='<h2>İl / bölge seç</h2><p>Bir bölgeye dokunarak kendine ait piksel alanına gir.</p>'; status.textContent='Ülkenin idari bölgeleri gösteriliyor.'; }
     if (action === 'clear') { clearSelection(); status.textContent = ''; }
     if (action === 'buy') {
       const link = safeUrl(CFG.paymentLink);
@@ -421,7 +422,7 @@
             activeRegion={id:String(id),name:String(name),feature,bounds:layer.getBounds()}; clearSelection();
             map.fitBounds(activeRegion.bounds,{padding:[30,30],maxZoom:9});
             status.textContent=`${name} seçildi. Bu bölgenin yerel piksel alanı diğer bölgelerden ayrıdır.`;
-            info.innerHTML=`<h2>${escapeHtml(name)}</h2><p>${escapeHtml(country.NAME_TR||country.NAME||country.ADMIN||'')} içindeki bağımsız bölge alanı.</p><p>Piksel seçmek için sınırların içine dokun.</p><span class="code">${escapeHtml(String(id))}</span>`;
+            info.innerHTML=`<h2>${escapeHtml(name)}</h2><p>${escapeHtml(country.NAME_TR||country.NAME||country.ADMIN||'')} içindeki bağımsız bölge alanı.</p><p>Piksel seçmek için sınırların içine dokun.</p><span class="code">${escapeHtml(String(id))}</span><button class="secondary" data-action="regions-back">İl / bölge listesine dön</button>`;
           });
         }
       }).addTo(map);
@@ -460,7 +461,7 @@
         const p = f.properties || {};
         layer.bindTooltip(escapeHtml(p.NAME_TR || p.NAME || ''), {sticky: true, direction: 'top', className: 'ctip'});
         layer.on('click', () => {
-          showCountry(p); activeCountry=p; activeRegion=null; clearSelection();
+          showCountry(p); activeCountry=p; activeCountryBounds=layer.getBounds(); activeRegion=null; clearSelection();
           if(adminLayer){map.removeLayer(adminLayer);adminLayer=null;}
           map.fitBounds(layer.getBounds(),{padding:[28,28],maxZoom:6}); loadAdminRegions(p);
         });
