@@ -516,7 +516,7 @@
   });
 
   map.on('zoomend', applyZoomStyle);
-  countryBox.addEventListener('click',e=>{if(e.target.closest('[data-action="country-back"]')){activeCountry=null;activeRegion=null;if(adminLayer){map.removeLayer(adminLayer);adminLayer=null;}clearSelection();map.setView([25,10],2);renderCountryDefault();status.textContent='Dünya görünümüne dönüldü.';}});
+  countryBox.addEventListener('click',e=>{if(e.target.closest('[data-action="country-back"]')){activeCountry=null;activeRegion=null;parentRegion=null;if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;}if(adminLayer){map.removeLayer(adminLayer);adminLayer=null;}clearSelection();map.setView([25,10],2);renderCountryDefault();status.textContent='Dünya görünümüne dönüldü.';}});
   applyZoomStyle();
 
   // ---- Arama ----
