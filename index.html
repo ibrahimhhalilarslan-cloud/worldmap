@@ -219,11 +219,11 @@
 
   function applyZoomStyle() {
     const z = map.getZoom();
-    const showTiles = geoState === 'failed' || (geoState === 'ok' && z >= 4);
+    const showTiles = geoState === 'failed' || (geoState === 'ok' && z >= 3);
     if (showTiles && !map.hasLayer(tiles)) tiles.addTo(map);
     if (!showTiles && map.hasLayer(tiles)) map.removeLayer(tiles);
     tiles.setOpacity(geoState === 'ok' ? Math.min(1, Math.max(0, (z - 3.5) / 2.5)) : 1);
-    fillOp = z <= 4 ? .85 : Math.max(.22, .85 - (z - 4) * .17);
+    fillOp = z <= 3 ? .82 : z === 4 ? .30 : z === 5 ? .12 : .045;
     if (countries) countries.setStyle(styleFn);
     grid.setStyle({opacity: gridOpacity(z)});
   }
@@ -236,7 +236,7 @@
     lines.push([[pyToLat(y), -180], [pyToLat(y), 180]]);
   }
   const grid = L.polyline(lines, {color: '#8ab8ff', weight: 1, opacity: .1, interactive: false}).addTo(map);
-  const gridOpacity = z => z >= 5 ? .4 : z >= 4 ? .3 : z >= 3 ? .2 : .1;
+  const gridOpacity = z => z >= 8 ? .28 : z >= 6 ? .18 : z >= 4 ? .10 : .06;
 
   // ---- Satılan alanlar ----
   const soldRects = [];
