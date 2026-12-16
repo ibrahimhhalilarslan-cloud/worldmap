@@ -146,7 +146,7 @@
   const pyToLat = y => yToLat(180 - y * UNIT);
   function pixelBounds(x0, y0, x1, y1) { return [[pyToLat(y1), pxToLng(x0)], [pyToLat(y0), pxToLng(x1)]]; }
   // Her idari bölge kendi yerel 1000×1000 piksel koordinat alanına sahiptir.
-  let activeCountry = null, activeCountryBounds = null, activeRegion = null, adminLayer = null, adminRequest = 0;
+  let activeCountry = null, activeCountryBounds = null, activeRegion = null, adminLayer = null, childAdminLayer = null, adminRequest = 0, childAdminRequest = 0, parentRegion = null;
   function pointInRing(point, ring) {
     let inside=false;
     for(let i=0,j=ring.length-1;i<ring.length;j=i++){
@@ -381,7 +381,8 @@
     const btn = e.target.closest('button[data-action]');
     if (!btn || btn.disabled) return;
     const action = btn.dataset.action;
-    if (action === 'regions-back') { activeRegion=null; clearSelection(); if(activeCountryBounds) map.fitBounds(activeCountryBounds,{padding:[28,28],maxZoom:6}); info.innerHTML='<h2>İl / bölge seç</h2><p>Bir bölgeye dokunarak kendine ait piksel alanına gir.</p>'; status.textContent='Ülkenin idari bölgeleri gösteriliyor.'; }
+    if (action === 'districts-back') { activeRegion=parentRegion; clearSelection(); if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;} if(parentRegion) map.fitBounds(parentRegion.bounds,{padding:[28,28],maxZoom:9}); info.innerHTML='<h2>'+escapeHtml(parentRegion ? parentRegion.name : 'Bölge')+'</h2><p>Üst bölgeye dönüldü.</p><button class="secondary" data-action="regions-back">İl / bölge listesine dön</button>'; status.textContent='Üst bölge görünümü.'; }
+    if (action === 'regions-back') { activeRegion=null; parentRegion=null; clearSelection(); if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;} if(activeCountryBounds) map.fitBounds(activeCountryBounds,{padding:[28,28],maxZoom:6}); info.innerHTML='<h2>İl / bölge seç</h2><p>Bir bölgeye dokunarak kendine ait piksel alanına gir.</p>'; status.textContent='Ülkenin idari bölgeleri gösteriliyor.'; }
     if (action === 'clear') { clearSelection(); status.textContent = ''; }
     if (action === 'buy') {
       const link = safeUrl(CFG.paymentLink);
@@ -419,16 +420,54 @@
           layer.on('mouseover',()=>layer.setStyle({fillOpacity:.28,weight:2,color:'#fff'}));
           layer.on('mouseout',()=>adminLayer&&adminLayer.resetStyle(layer));
           layer.on('click',()=>{
-            activeRegion={id:String(id),name:String(name),feature,bounds:layer.getBounds()}; clearSelection();
+            activeRegion={id:String(id),name:String(name),feature,bounds:layer.getBounds(),level:1}; parentRegion=activeRegion; clearSelection();
             map.fitBounds(activeRegion.bounds,{padding:[30,30],maxZoom:9});
-            status.textContent=`${name} seçildi. Bu bölgenin yerel piksel alanı diğer bölgelerden ayrıdır.`;
-            info.innerHTML=`<h2>${escapeHtml(name)}</h2><p>${escapeHtml(country.NAME_TR||country.NAME||country.ADMIN||'')} içindeki bağımsız bölge alanı.</p><p>Piksel seçmek için sınırların içine dokun.</p><span class="code">${escapeHtml(String(id))}</span><button class="secondary" data-action="regions-back">İl / bölge listesine dön</button>`;
+            status.textContent=name+' alt bölgeleri aranıyor...';
+            info.innerHTML='<h2>'+escapeHtml(name)+'</h2><p>Alt idari birimler yükleniyor. Bu sırada üst bölge içinde piksel seçebilirsin.</p><button class="secondary" data-action="regions-back">İl / bölge listesine dön</button>';
+            loadAdminSubregions(country,activeRegion);
           });
         }
       }).addTo(map);
       adminLayer.bringToFront(); grid.bringToFront();
       status.textContent='İdari bölgeler yüklendi. Kendi piksel alanına girmek için bir bölgeye dokun.';
     }catch(err){if(requestId===adminRequest)status.textContent=err.message||'İdari bölgeler yüklenemedi.';}
+  }
+
+  // ---- Seçili ADM1 bölgesinin alt idari birimleri (ADM2) ----
+  async function loadAdminSubregions(country,parent){
+    const requestId=++childAdminRequest, props=country||{};
+    const iso3=[props.ADM0_A3,props.ISO_A3_EH,props.ISO_A3,props.SOV_A3].find(v=>v&&/^[A-Z]{3}$/.test(v)&&v!=='-99');
+    if(!iso3||!parent)return;
+    status.textContent='İlçe ve alt bölgeler yükleniyor...';
+    try{
+      const mr=await fetch('https://www.geoboundaries.org/api/current/gbOpen/'+iso3+'/ADM2/');
+      if(!mr.ok)throw new Error(mr.status===404?'Bu ülke için ADM2 verisi bulunamadı.':'Alt bölge bilgisi alınamadı.');
+      const meta=await mr.json(), gr=await fetch(meta.simplifiedGeometryGeoJSON||meta.gjDownloadURL);
+      if(!gr.ok)throw new Error('Alt bölge haritası indirilemedi.');
+      const geo=await gr.json();
+      if(requestId!==childAdminRequest||!activeRegion||activeRegion.id!==parent.id)return;
+      const children=(geo.features||[]).filter(feature=>{const p=feature.properties||{};return p.ADM1_ID!=null&&String(p.ADM1_ID)===String(parent.id);});
+      if(!children.length){status.textContent='Bu bölgede ADM2 verisi bulunamadı; üst bölge içinde piksel seçebilirsin.';return;}
+      if(childAdminLayer)map.removeLayer(childAdminLayer);
+      childAdminLayer=L.geoJSON({type:'FeatureCollection',features:children},{
+        style:{color:'#fde68a',weight:1.2,opacity:.95,fillColor:'#f59e0b',fillOpacity:.14},
+        onEachFeature:(feature,layer)=>{
+          const p=feature.properties||{}, name=p.shapeName||p.NAME_2||p.name||p.NAME||'İsimsiz alt bölge', id=p.shapeID||p.shapeISO||parent.id+'-ADM2-'+name;
+          layer.bindTooltip(escapeHtml(name),{sticky:true,className:'ctip'});
+          layer.on('mouseover',()=>layer.setStyle({fillOpacity:.32,weight:2,color:'#fff'}));
+          layer.on('mouseout',()=>childAdminLayer&&childAdminLayer.resetStyle(layer));
+          layer.on('click',()=>{
+            activeRegion={id:String(id),name:String(name),feature,bounds:layer.getBounds(),level:2,parentId:parent.id};clearSelection();
+            map.fitBounds(activeRegion.bounds,{padding:[30,30],maxZoom:11});
+            status.textContent=name+' seçildi. Alt bölgeye özel piksel alanı etkin.';
+            info.innerHTML='<h2>'+escapeHtml(name)+'</h2><p>'+escapeHtml(parent.name)+' içindeki bağımsız alt bölge.</p><p>Bu alanın seçimleri diğer bölgelerden ayrıdır.</p><span class="code">'+escapeHtml(String(id))+'</span><button class="secondary" data-action="districts-back">Üst bölgeye dön</button>';
+          });
+        }
+      }).addTo(map);
+      childAdminLayer.bringToFront();
+      status.textContent=children.length+' alt bölge yüklendi. Bir alt bölgeye dokun.';
+      info.innerHTML='<h2>'+escapeHtml(parent.name)+'</h2><p>'+children.length+' alt idari birim bulundu.</p><p>Bir alt bölgeye dokun veya üst bölge içinde piksel seç.</p><button class="secondary" data-action="regions-back">İl / bölge listesine dön</button>';
+    }catch(err){if(requestId===childAdminRequest)status.textContent=(err.message||'Alt bölgeler yüklenemedi.')+' Üst bölge içinde piksel seçimi kullanılabilir.';}
   }
 
   // ---- Ülke verisini yükle ----
