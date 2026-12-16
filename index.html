@@ -1,1 +1,74 @@
 
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WorldMap - Dünya Haritası</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #101827;
+  color: white;
+}
+header {
+  padding: 18px;
+  text-align: center;
+  background: #17263c;
+}
+header h1 { margin: 0; color: #42d9ff; }
+header p { margin-bottom: 0; color: #cbd5e1; }
+#map {
+  width: 100%;
+  height: 75vh;
+  min-height: 400px;
+}
+.info {
+  padding: 15px;
+  text-align: center;
+  color: #cbd5e1;
+}
+</style>
+</head>
+<body>
+
+<header>
+<h1>🌍 WorldMap</h1>
+<p>Dünyayı keşfet, haritada yolculuğa çık!</p>
+</header>
+
+<div id="map"></div>
+
+<div class="info">
+Haritada istediğin yere dokun ve keşfet.
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map = L.map('map').setView([20, 0], 2);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenStreetMap'
+}).addTo(map);
+
+map.on('click', function(e) {
+  const lat = e.latlng.lat.toFixed(4);
+  const lng = e.latlng.lng.toFixed(4);
+
+  L.popup()
+    .setLatLng(e.latlng)
+    .setContent(
+      '<b>Keşfedilen Konum</b><br>' +
+      'Enlem: ' + lat + '<br>' +
+      'Boylam: ' + lng
+    )
+    .openOn(map);
+});
+</script>
+
+</body>
+</html>
+
