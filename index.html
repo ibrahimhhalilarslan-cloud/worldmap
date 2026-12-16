@@ -56,6 +56,9 @@
     .status{color:var(--muted);font-size:12px;min-height:18px}
     footer{padding:0 20px 18px;text-align:center;color:#7188a2;font-size:11px}
     noscript p{margin:0;padding:14px 22px;background:#3a1d1d;color:#ffd9d9;text-align:center}
+    /* Dijital görünüm: harita karolarını koyu, soğuk tonlu hale getirir. Logolar ve işaretçiler etkilenmez. */
+    .leaflet-tile-pane{filter:invert(1) hue-rotate(185deg) brightness(.82) contrast(.92) saturate(.55)}
+    .map-card::after{content:"";position:absolute;inset:0;z-index:450;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,#071426aa 100%)}
     @media(max-width:850px){main{grid-template-columns:1fr;padding:12px;gap:12px}.map-card,#map{min-height:58vh}aside{order:0}.map-card{order:1}.hint{margin-top:0}header{padding:0 15px}.tag{display:none}}
   </style>
 </head>
