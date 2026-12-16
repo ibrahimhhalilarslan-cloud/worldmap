@@ -41,6 +41,7 @@ create index if not exists pixel_blocks_region_status_idx
   on public.pixel_blocks(region_id,status);
 
 alter table public.pixel_blocks enable row level security;
+grant select on public.pixel_blocks to anon, authenticated;
 
 drop policy if exists "Public can view sold pixel blocks" on public.pixel_blocks;
 create policy "Public can view sold pixel blocks"
