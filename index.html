@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#071426">
+  <meta name="theme-color" content="#050e1c">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>WorldMap — Dünyada yerini al</title>
   <meta name="description" content="Dünya haritası 1 milyon piksele bölündü. Bir alan seç, logonu ve linkini haritaya yerleştir.">
@@ -14,52 +14,67 @@
   <meta name="twitter:card" content="summary">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2338d7c1'/%3E%3Cstop offset='1' stop-color='%231685c9'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ccircle cx='32' cy='32' r='15' fill='none' stroke='%23071426' stroke-width='4'/%3E%3Cpath d='M17 32h30M32 17c-8 9-8 21 0 30M32 17c8 9 8 21 0 30' fill='none' stroke='%23071426' stroke-width='3'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://unpkg.com">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net">
   <link rel="preconnect" href="https://tile.openstreetmap.org">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <style>
-    :root{color-scheme:dark;--bg:#071426;--panel:#0c1d33;--line:#1c3552;--muted:#9bb0c8;--text:#f3f7fc;--accent:#39c6b3;--sold:#f5b54a}
-    *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif}
-    header{height:70px;padding:0 22px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:#08182b}
-    .brand{display:flex;align-items:center;gap:11px;font-weight:800;font-size:20px;letter-spacing:.2px}.logo{width:37px;height:37px;border-radius:12px;background:linear-gradient(135deg,#38d7c1,#1685c9);display:grid;place-items:center;font-size:21px}
+    :root{color-scheme:dark;--bg:#050e1c;--panel:#0b1a2f;--line:#1f3a5c;--muted:#9bb0c8;--text:#f3f7fc;--accent:#3b82f6;--accent2:#5aa2ff;--sold:#ffd166}
+    *{box-sizing:border-box}
+    body{margin:0;color:var(--text);font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,sans-serif;background:radial-gradient(1100px 520px at 72% -8%,#12356a55,transparent 70%),radial-gradient(800px 500px at 0% 100%,#0b2a5233,transparent 70%),var(--bg)}
+    header{height:70px;padding:0 22px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);background:#06142acc;backdrop-filter:blur(8px)}
+    .brand{display:flex;align-items:center;gap:11px;font-weight:800;font-size:22px;letter-spacing:.2px;background:linear-gradient(90deg,#fff,#7db3ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+    .logo{width:37px;height:37px;border-radius:12px;background:linear-gradient(135deg,#2563eb,#38bdf8);display:grid;place-items:center;font-size:21px;-webkit-text-fill-color:initial}
     .tag{color:var(--muted);font-size:12px}
-    main{max-width:1500px;margin:auto;padding:20px;display:grid;grid-template-columns:340px 1fr;gap:18px;min-height:calc(100vh - 70px)}
-    aside,.map-card{background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden}
-    aside{padding:20px;display:flex;flex-direction:column;gap:18px;min-width:0}
+    main{max-width:1500px;margin:auto;padding:20px;display:grid;grid-template-columns:350px 1fr;gap:18px;align-items:start}
+    aside{display:flex;flex-direction:column;gap:18px;min-width:0}
+    .side-card,.map-card{background:linear-gradient(180deg,#0e2240cc,#0a1a2fcc);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 10px 40px #0005;backdrop-filter:blur(10px)}
+    .side-card{padding:20px;display:flex;flex-direction:column;gap:18px;min-width:0}
     h1{font-size:23px;line-height:1.2;margin:0 0 6px} .sub{color:var(--muted);margin:0;font-size:13px}
     .search-wrap{display:flex;gap:8px}.search-wrap input{min-width:0;flex:1}
     input{width:100%;background:#071426;border:1px solid #294461;border-radius:11px;padding:12px;color:var(--text);outline:none;font:inherit}
-    input:focus{border-color:var(--accent);box-shadow:0 0 0 3px #39c6b322}
-    button{border:0;border-radius:11px;padding:11px 14px;background:var(--accent);color:#05221f;font-weight:750;font:inherit;cursor:pointer}
-    button:hover{filter:brightness(1.08)}button.secondary{background:#17334f;color:#dce9f7;border:1px solid #294461}
+    input:focus{border-color:var(--accent);box-shadow:0 0 0 3px #3b82f633}
+    button{border:0;border-radius:11px;padding:11px 14px;background:linear-gradient(135deg,#2563eb,#3b82f6);color:#fff;font-weight:700;font:inherit;cursor:pointer;box-shadow:0 4px 18px #2563eb44}
+    button:hover{filter:brightness(1.1)}button.secondary{background:#13294a;color:#dce9f7;border:1px solid #294461;box-shadow:none}
     button:disabled{opacity:.55;cursor:not-allowed;filter:none}
-    button:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+    button:focus-visible,a:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
     .quick{display:flex;flex-wrap:wrap;gap:7px}.quick button{font-size:12px;padding:7px 10px}
     .section-title{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:#8fa8c2;font-weight:800;margin:0 0 8px}
     .progress{height:8px;border-radius:99px;background:#122a44;overflow:hidden;margin:10px 0 6px}
-    .progress i{display:block;height:100%;width:0;background:var(--sold);border-radius:99px}
+    .progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,#f59e0b,var(--sold));border-radius:99px}
     .stats{font-size:12px;color:var(--muted);margin:0;font-variant-numeric:tabular-nums}
-    .info{padding:15px;border:1px solid var(--line);border-radius:14px;background:#0a192b;min-height:150px;overflow-wrap:anywhere}
-    .info h2{font-size:18px;margin:0 0 6px}.info p{color:var(--muted);font-size:13px;margin:0 0 8px}
+    .legend{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+    .legend button{display:flex;align-items:center;gap:8px;text-align:left;font-size:12px;font-weight:600;padding:8px 10px;background:#0a1a2f;border:1px solid #1f3a5c;color:#dce9f7;box-shadow:none}
+    .legend i{width:10px;height:10px;border-radius:50%;flex:none}
+    .info{padding:15px;border:1px solid var(--line);border-radius:14px;background:#08162a99;min-height:90px;overflow-wrap:anywhere}
+    .info h2,.info h3{font-size:18px;margin:0 0 6px}.info p{color:var(--muted);font-size:13px;margin:0 0 8px}
+    .crow{display:flex;gap:12px;align-items:center}.crow h3{margin:0}.crow p{margin:0}.flag{font-size:34px;line-height:1}
     .rows{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:10px 0 12px;font-size:13px;font-variant-numeric:tabular-nums}
     .rows dt{color:var(--muted)}.rows dd{margin:0;text-align:right;color:var(--text)}
-    .price{font-size:22px;font-weight:800;color:var(--accent);margin:2px 0 10px;font-variant-numeric:tabular-nums}
+    .price{font-size:22px;font-weight:800;color:var(--accent2);margin:2px 0 10px;font-variant-numeric:tabular-nums}
     .code{display:block;font:12px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:#071426;border:1px solid #294461;border-radius:9px;padding:8px 10px;margin:6px 0 10px;color:#cfe1f3;user-select:all}
-    .btn-row{display:flex;gap:8px;flex-wrap:wrap}.btn-row button{flex:1;min-width:120px}
+    .btn-row{display:flex;gap:8px;flex-wrap:wrap}.btn-row button{flex:1;min-width:110px}
     .owner-logo{width:84px;height:84px;object-fit:contain;background:#071426;border:1px solid #294461;border-radius:10px;margin:4px 0 10px;display:block}
-    a{color:var(--accent)}
-    .warn{color:#ffd28a!important}
-    .hint{font-size:12px;color:var(--muted);margin-top:auto}
-    .map-card{position:relative;min-height:560px}.map-top{position:absolute;z-index:500;top:14px;left:14px;right:14px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
-    .map-pill{pointer-events:auto;background:#08182bef;border:1px solid #294461;border-radius:12px;padding:9px 12px;color:#dce9f7;font-size:12px;box-shadow:0 5px 20px #0004;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+    a{color:var(--accent2)}
+    .hint{font-size:12px;color:var(--muted)}
+    .map-card{position:sticky;top:16px;height:calc(100vh - 106px);min-height:560px}
+    .map-card::after{content:"";position:absolute;inset:0;z-index:401;pointer-events:none;background:radial-gradient(ellipse at center,transparent 58%,#050e1cb0 100%)}
+    .map-top{position:absolute;z-index:500;top:14px;left:14px;right:14px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+    .map-pill{pointer-events:auto;background:#06142aea;border:1px solid #294461;border-radius:12px;padding:9px 12px;color:#dce9f7;font-size:12px;box-shadow:0 5px 20px #0004;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
     .dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
-    #map{height:100%;min-height:560px;background:#0a1c30;cursor:crosshair}.leaflet-container{font:inherit}.leaflet-control-attribution{font-size:10px!important}
+    #map{height:100%;background:#040c19;cursor:crosshair}.leaflet-container{font:inherit}.leaflet-control-attribution{font-size:10px!important}
+    /* Yakın zoom'da sokak haritası karoları koyu ve soğuk tonlu görünür. Logolar ve işaretçiler etkilenmez. */
+    .leaflet-tile-pane{filter:invert(1) hue-rotate(185deg) brightness(.82) contrast(.92) saturate(.55)}
+    .ctip{background:#06142af2;color:#e8f1fc;border:1px solid #2a4a72;border-radius:8px;box-shadow:none;font-size:12px;padding:4px 8px}
+    .ctip::before{display:none}
     .status{color:var(--muted);font-size:12px;min-height:18px}
     footer{padding:0 20px 18px;text-align:center;color:#7188a2;font-size:11px}
     noscript p{margin:0;padding:14px 22px;background:#3a1d1d;color:#ffd9d9;text-align:center}
-    /* Dijital görünüm: harita karolarını koyu, soğuk tonlu hale getirir. Logolar ve işaretçiler etkilenmez. */
-    .leaflet-tile-pane{filter:invert(1) hue-rotate(185deg) brightness(.82) contrast(.92) saturate(.55)}
-    .map-card::after{content:"";position:absolute;inset:0;z-index:450;pointer-events:none;background:radial-gradient(ellipse at center,transparent 55%,#071426aa 100%)}
-    @media(max-width:850px){main{grid-template-columns:1fr;padding:12px;gap:12px}.map-card,#map{min-height:58vh}aside{order:0}.map-card{order:1}.hint{margin-top:0}header{padding:0 15px}.tag{display:none}}
+    @media(max-width:850px){
+      main{grid-template-columns:1fr;padding:12px;gap:12px}
+      aside{display:contents}
+      .top{order:0}.map-card{order:1;position:relative;top:auto;height:62vh;min-height:62vh}.bottom{order:2}
+      header{padding:0 15px}.tag{display:none}
+    }
   </style>
 </head>
 <body>
@@ -67,38 +82,45 @@
 <header><div class="brand"><div class="logo">🌐</div>WorldMap</div><div class="tag">Dünyada piksel piksel yerini al</div></header>
 <main>
   <aside>
-    <div>
-      <h1>Dünyada yerini al.</h1>
-      <p class="sub">Haritayı 1.000 × 1.000 piksele böldük. Bir alan seç, logonu ve linkini yerleştir.</p>
-      <div class="progress" aria-hidden="true"><i id="bar"></i></div>
-      <p class="stats" id="stats"></p>
-    </div>
-    <div>
-      <p class="section-title">Konum ara</p>
-      <div class="search-wrap"><input id="search" aria-label="Konum ara" placeholder="Örn. İstanbul, Japonya..." autocomplete="off"><button id="searchBtn">Bul</button></div>
-      <div class="status" id="status" aria-live="polite"></div>
-    </div>
-    <div><p class="section-title">Hızlı keşif</p><div class="quick">
-      <button class="secondary" data-place="Türkiye">Türkiye</button><button class="secondary" data-place="İstanbul">İstanbul</button><button class="secondary" data-place="Paris">Paris</button><button class="secondary" data-place="Tokyo">Tokyo</button><button class="secondary" data-place="New York">New York</button>
-    </div></div>
-    <div><p class="section-title">Seçili alan</p><div class="info" id="info"></div></div>
-    <div class="hint">İpucu: Pikselleri net görmek için haritayı yakınlaştır. Bir köşeye dokun, sonra karşı köşeye dokunarak alanı büyüt.</div>
+    <section class="side-card top">
+      <div>
+        <h1>Dünyada yerini al.</h1>
+        <p class="sub">Haritayı 1.000 × 1.000 piksele böldük. Bir alan seç, logonu ve linkini yerleştir.</p>
+        <div class="progress" aria-hidden="true"><i id="bar"></i></div>
+        <p class="stats" id="stats"></p>
+      </div>
+      <div>
+        <p class="section-title">Konum ara</p>
+        <div class="search-wrap"><input id="search" aria-label="Konum ara" placeholder="Örn. İstanbul, Japonya..." autocomplete="off"><button id="searchBtn">Bul</button></div>
+        <div class="status" id="status" aria-live="polite"></div>
+      </div>
+      <div><p class="section-title">Hızlı keşif</p><div class="quick">
+        <button class="secondary" data-place="Türkiye">Türkiye</button><button class="secondary" data-place="İstanbul">İstanbul</button><button class="secondary" data-place="Paris">Paris</button><button class="secondary" data-place="Tokyo">Tokyo</button><button class="secondary" data-place="New York">New York</button>
+      </div></div>
+    </section>
+    <section class="side-card bottom">
+      <div><p class="section-title">Kıtalar</p><div class="legend" id="legend"></div></div>
+      <div><p class="section-title">Ülke</p><div class="info" id="country"></div></div>
+      <div><p class="section-title">Seçili alan</p><div class="info" id="info"></div></div>
+      <div class="hint">İpucu: Pikselleri net görmek için haritayı yakınlaştır. Bir köşeye dokun, sonra karşı köşeye dokunarak alanı büyüt.</div>
+    </section>
   </aside>
   <section class="map-card" aria-label="Etkileşimli dünya haritası">
     <div class="map-top">
-      <div class="map-pill"><span><i class="dot" style="background:#39c6b3"></i>Müsait</span><span><i class="dot" style="background:#f5b54a"></i>Satıldı</span><span><i class="dot" style="background:#fff"></i>Seçili</span></div>
-      <div class="map-pill">OpenStreetMap</div>
+      <div class="map-pill"><span><i class="dot" style="background:#8ab8ff"></i>Izgara</span><span><i class="dot" style="background:#ffd166"></i>Satıldı</span><span><i class="dot" style="background:#fff"></i>Seçili</span></div>
+      <div class="map-pill">Natural Earth · OpenStreetMap</div>
     </div>
     <div id="map"></div>
   </section>
 </main>
-<footer>Harita verisi © OpenStreetMap katkıda bulunanları · Arama OpenStreetMap Nominatim ile sağlanır.</footer>
+<footer>Ülke sınırları Natural Earth, yakın görünüm haritası © OpenStreetMap katkıda bulunanları. Arama OpenStreetMap Nominatim ile sağlanır.</footer>
 <script src="config.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
 (() => {
   const status = document.getElementById('status');
   const info = document.getElementById('info');
+  const countryBox = document.getElementById('country');
   const searchInput = document.getElementById('search');
   const fmt = n => Number(n).toLocaleString('tr-TR');
   const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -111,10 +133,10 @@
 
   // ---- Ayarlar (config.js) ----
   const CFG = Object.assign({pixelPriceUsd: 1, currency: '$', paymentLink: '', contactEmail: '', snap: 10, sold: []}, window.WORLDMAP_CONFIG || {});
-  const GRID = 1000;                 // 1000 x 1000 piksel
-  const SNAP = (GRID % CFG.snap === 0) ? CFG.snap : 10;   // seçim birimi (piksel)
+  const GRID = 1000;
+  const SNAP = (GRID % CFG.snap === 0) ? CFG.snap : 10;
   const CELLS = GRID / SNAP;
-  const UNIT = 360 / GRID;           // 1 piksel = 0.36 derece (Mercator karesi)
+  const UNIT = 360 / GRID;
   const TOTAL = GRID * GRID;
 
   // ---- Mercator dönüşümleri: piksel karesi ekranda tam kare görünür ----
@@ -122,9 +144,7 @@
   const latToY = lat => Math.log(Math.tan(Math.PI / 4 + lat * Math.PI / 360)) * 180 / Math.PI;
   const pxToLng = x => -180 + x * UNIT;
   const pyToLat = y => yToLat(180 - y * UNIT);
-  function pixelBounds(x0, y0, x1, y1) { // x1,y1 dahil değil
-    return [[pyToLat(y1), pxToLng(x0)], [pyToLat(y0), pxToLng(x1)]];
-  }
+  function pixelBounds(x0, y0, x1, y1) { return [[pyToLat(y1), pxToLng(x0)], [pyToLat(y0), pxToLng(x1)]]; }
   function pixelAt(latlng) {
     const px = Math.floor((latlng.lng + 180) / UNIT);
     const py = Math.floor((180 - latToY(latlng.lat)) / UNIT);
@@ -151,35 +171,86 @@
   // ---- Harita ----
   const worldBounds = [[-85.0511, -180], [85.0511, 180]];
   const map = L.map('map', {preferCanvas: true, minZoom: 2, maxBounds: worldBounds, maxBoundsViscosity: 1}).setView([25, 10], 2);
-  map.createPane('logos').style.zIndex = 350;
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19, noWrap: true, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
-  }).addTo(map);
+  map.createPane('logos').style.zIndex = 450;
+  map.attributionControl.addAttribution('Ülke sınırları: Natural Earth');
 
-  // Izgara çizgileri
+  const tiles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    maxZoom: 19, noWrap: true, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
+  });
+
+  // ---- Ülkeler (kıtalara göre renkli) ----
+  const CONTS = [
+    {key: 'Europe', tr: 'Avrupa', color: '#3b82f6', view: [54, 15, 4]},
+    {key: 'Asia', tr: 'Asya', color: '#ef4444', view: [34, 90, 3]},
+    {key: 'Africa', tr: 'Afrika', color: '#f59e0b', view: [3, 20, 3]},
+    {key: 'North America', tr: 'Kuzey Amerika', color: '#06b6d4', view: [45, -100, 3]},
+    {key: 'South America', tr: 'Güney Amerika', color: '#22c55e', view: [-15, -60, 3]},
+    {key: 'Oceania', tr: 'Okyanusya', color: '#a855f7', view: [-25, 140, 4]}
+  ];
+  const contColor = k => (CONTS.find(c => c.key === k) || {}).color || (k === 'Antarctica' ? '#cbd5e1' : '#64748b');
+  const contName = k => (CONTS.find(c => c.key === k) || {}).tr || (k === 'Antarctica' ? 'Antarktika' : k);
+
+  document.getElementById('legend').innerHTML = CONTS.map(c => `<button type="button" data-cont="${c.key}"><i style="background:${c.color}"></i>${c.tr}</button>`).join('');
+  document.getElementById('legend').addEventListener('click', e => {
+    const b = e.target.closest('button[data-cont]');
+    const c = b && CONTS.find(x => x.key === b.dataset.cont);
+    if (c) map.flyTo([c.view[0], c.view[1]], c.view[2]);
+  });
+
+  let geoState = 'loading';      // loading | ok | failed
+  let countries = null;
+  let fillOp = .85;
+  const styleFn = f => ({color: '#dbeafe', weight: .6, opacity: .45, fillColor: contColor(f.properties.CONTINENT), fillOpacity: fillOp});
+
+  function flagOf(p) {
+    const code = [p.ISO_A2, p.ISO_A2_EH].find(c => c && /^[A-Za-z]{2}$/.test(c));
+    return code ? String.fromCodePoint(...[...code.toUpperCase()].map(ch => 127397 + ch.charCodeAt(0))) : '🌐';
+  }
+  function renderCountryDefault() {
+    countryBox.innerHTML = '<p>Haritada bir ülkeye dokun, bilgileri burada görünür.</p>';
+  }
+  function showCountry(p) {
+    const name = p.NAME_TR || p.NAME || p.ADMIN || 'Bilinmeyen';
+    const pop = Number(p.POP_EST);
+    countryBox.innerHTML = `
+      <div class="crow"><span class="flag">${flagOf(p)}</span><div><h3>${escapeHtml(name)}</h3><p>${escapeHtml(contName(p.CONTINENT))}</p></div></div>
+      <dl class="rows"><dt>Nüfus (tahmini)</dt><dd>${pop > 0 ? fmt(pop) : '-'}</dd></dl>`;
+  }
+
+  function applyZoomStyle() {
+    const z = map.getZoom();
+    const showTiles = geoState === 'failed' || (geoState === 'ok' && z >= 4);
+    if (showTiles && !map.hasLayer(tiles)) tiles.addTo(map);
+    if (!showTiles && map.hasLayer(tiles)) map.removeLayer(tiles);
+    tiles.setOpacity(geoState === 'ok' ? Math.min(1, Math.max(0, (z - 3.5) / 2.5)) : 1);
+    fillOp = z <= 4 ? .85 : Math.max(.22, .85 - (z - 4) * .17);
+    if (countries) countries.setStyle(styleFn);
+    grid.setStyle({opacity: gridOpacity(z)});
+  }
+
+  // ---- Izgara çizgileri ----
   const lines = [];
   for (let k = 0; k <= CELLS; k++) {
     const x = k * SNAP, y = k * SNAP;
     lines.push([[pyToLat(0), pxToLng(x)], [pyToLat(GRID), pxToLng(x)]]);
     lines.push([[pyToLat(y), -180], [pyToLat(y), 180]]);
   }
-  const grid = L.polyline(lines, {color: '#39c6b3', weight: 1, opacity: .1, interactive: false}).addTo(map);
-  const gridOpacity = z => z >= 5 ? .35 : z >= 4 ? .25 : z >= 3 ? .16 : .09;
-  map.on('zoomend', () => grid.setStyle({opacity: gridOpacity(map.getZoom())}));
-  grid.setStyle({opacity: gridOpacity(map.getZoom())});
+  const grid = L.polyline(lines, {color: '#8ab8ff', weight: 1, opacity: .1, interactive: false}).addTo(map);
+  const gridOpacity = z => z >= 5 ? .4 : z >= 4 ? .3 : z >= 3 ? .2 : .1;
 
-  // Satılan alanlar
+  // ---- Satılan alanlar ----
+  const soldRects = [];
   soldBlocks.forEach(s => {
     const b = pixelBounds(s.x, s.y, s.x + s.w, s.y + s.h);
     const logo = s.logo ? safeUrl(s.logo) : '';
     if (logo) L.imageOverlay(logo, b, {pane: 'logos', interactive: false, alt: s.name || ''}).addTo(map);
-    L.rectangle(b, {color: '#f5b54a', weight: 1.5, opacity: .9, fillColor: '#f5b54a', fillOpacity: logo ? 0 : .12, interactive: false}).addTo(map);
+    soldRects.push(L.rectangle(b, {color: '#ffd166', weight: 2, opacity: .95, fillColor: '#ffd166', fillOpacity: logo ? 0 : .2, interactive: false}).addTo(map));
   });
 
   // ---- Seçim ----
   let anchor = null, selection = null, expanded = false, marker = null;
-  const selRect = L.rectangle([[0, 0], [0, 0]], {color: '#ffffff', weight: 2, fillColor: '#39c6b3', fillOpacity: .28, interactive: false});
-  const previewRect = L.rectangle([[0, 0], [0, 0]], {color: '#ffffff', weight: 1, dashArray: '4 4', fillColor: '#39c6b3', fillOpacity: .12, interactive: false});
+  const selRect = L.rectangle([[0, 0], [0, 0]], {color: '#ffffff', weight: 2, fillColor: '#3b82f6', fillOpacity: .35, interactive: false});
+  const previewRect = L.rectangle([[0, 0], [0, 0]], {color: '#ffffff', weight: 1, dashArray: '4 4', fillColor: '#3b82f6', fillOpacity: .15, interactive: false});
 
   function rectFromCells(a, b) {
     const cx0 = Math.min(a.cx, b.cx), cx1 = Math.max(a.cx, b.cx), cy0 = Math.min(a.cy, b.cy), cy1 = Math.max(a.cy, b.cy);
@@ -188,6 +259,7 @@
   function drawSelection() {
     if (!selection) { map.removeLayer(selRect); map.removeLayer(previewRect); return; }
     selRect.setBounds(pixelBounds(selection.x0, selection.y0, selection.x1, selection.y1)).addTo(map);
+    selRect.bringToFront();
   }
   function renderDefault() {
     info.innerHTML = `<h2>Bir alan seç</h2><p>Haritada bir noktaya dokun. Daha büyük bir alan için karşı köşeye de dokun. Satılan alanlar sarı çerçeveli görünür ve üzerine dokununca sahibi görünür.</p><p>En küçük birim ${SNAP} × ${SNAP} piksel (${fmt(SNAP * SNAP)} piksel).</p>`;
@@ -258,6 +330,7 @@
     const r = rectFromCells(anchor, cellOf(pixelAt(e.latlng)));
     if (overlapsSold(r)) { map.removeLayer(previewRect); return; }
     previewRect.setBounds(pixelBounds(r.x0, r.y0, r.x1, r.y1)).addTo(map);
+    previewRect.bringToFront();
   });
   map.getContainer().addEventListener('mouseleave', () => map.removeLayer(previewRect));
 
@@ -280,6 +353,50 @@
       }
     }
   });
+
+  // ---- Ülke verisini yükle ----
+  const GEO_URLS = [
+    'https://cdn.jsdelivr.net/gh/nvkelso/natural-earth-vector@master/geojson/ne_110m_admin_0_countries.geojson',
+    'https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_110m_admin_0_countries.geojson'
+  ];
+  async function loadCountries() {
+    for (const u of GEO_URLS) {
+      try {
+        const r = await fetch(u);
+        if (!r.ok) continue;
+        const data = await r.json();
+        if (data && Array.isArray(data.features) && data.features.length) return data;
+      } catch (_) {}
+    }
+    return null;
+  }
+  loadCountries().then(geo => {
+    if (!geo) {
+      geoState = 'failed';
+      status.textContent = 'Ülke haritası yüklenemedi, sokak haritası gösteriliyor.';
+      applyZoomStyle();
+      return;
+    }
+    geoState = 'ok';
+    countries = L.geoJSON(geo, {
+      style: styleFn,
+      onEachFeature: (f, layer) => {
+        const p = f.properties || {};
+        layer.bindTooltip(escapeHtml(p.NAME_TR || p.NAME || ''), {sticky: true, direction: 'top', className: 'ctip'});
+        layer.on('click', () => showCountry(p));
+        layer.on('mouseover', () => layer.setStyle({fillOpacity: Math.min(1, fillOp + .12), weight: 1.4, opacity: .9}));
+        layer.on('mouseout', () => countries.resetStyle(layer));
+      }
+    }).addTo(map);
+    // Izgara, satılan alanlar ve seçim ülkelerin üstünde kalsın
+    grid.bringToFront();
+    soldRects.forEach(r => r.bringToFront());
+    if (map.hasLayer(selRect)) selRect.bringToFront();
+    applyZoomStyle();
+  });
+
+  map.on('zoomend', applyZoomStyle);
+  applyZoomStyle();
 
   // ---- Arama ----
   async function searchPlace(query) {
@@ -313,6 +430,7 @@
   }));
 
   renderDefault();
+  renderCountryDefault();
   setTimeout(() => map.invalidateSize(), 250);
 })();
 </script>
