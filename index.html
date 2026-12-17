@@ -278,7 +278,7 @@
   // gerçek 100000'lik hücrelere kadar in, ekranda aşırı çizgi üretme.
   function gridStep(span, screenSpan) {
     const cellsPerScreenPixel = span / Math.max(1, screenSpan);
-    return Math.max(1, Math.ceil(6 * cellsPerScreenPixel));
+    return Math.max(1, Math.ceil(0.5 * cellsPerScreenPixel));
   }
   function drawWorldGrid(){
     grid.clearLayers();
@@ -649,7 +649,7 @@
     if (!query.trim()) { status.textContent = 'Lütfen bir yer adı yaz.'; searchInput.focus(); return; }
     status.textContent = 'Konum aranıyor...';
     try {
-      const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=tr&q=${encodeURIComponent(query)}`;
+      const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&polygon_geojson=1&limit=1&accept-language=tr&q=${encodeURIComponent(query)}`;
       const response = await fetch(url, {headers: {'Accept': 'application/json'}});
       if (!response.ok) throw new Error('Arama servisine ulaşılamadı.');
       const results = await response.json();
@@ -658,12 +658,29 @@
       const lat = Number(place.lat), lon = Number(place.lon);
       if (place.boundingbox && place.boundingbox.length === 4) {
         const [south, north, west, east] = place.boundingbox.map(Number);
-        if ([south, north, west, east].every(Number.isFinite)) map.fitBounds([[south, west], [north, east]], {maxZoom: 10, padding: [30, 30]});
-        else map.setView([lat, lon], 8);
-      } else map.setView([lat, lon], 8);
-      if (marker) map.removeLayer(marker);
+        if ([south, north, west, east].every(Number.isFinite)) map.fitBounds([[south, west], [north, east]], {maxZoom: 19, padding: [30, 30]});
+        else map.setView([lat, lon], 19);
+      } else map.setView([lat, lon], 19);
+      if (marker) { map.removeLayer(marker); marker = null; }
+      if (place.geojson && ['Polygon','MultiPolygon'].includes(place.geojson.type)) {
+        const feature = {type:'Feature',properties:{name:place.name || query},geometry:place.geojson};
+        const bounds = L.geoJSON(feature).getBounds();
+        if (bounds.isValid()) {
+          activeRegion = {id:'SEARCH:'+String(place.osm_type||'place')+':'+String(place.osm_id||query),name:String(place.name||query),feature,bounds,level:2};
+          parentRegion = null;
+          if (adminLayer) { map.removeLayer(adminLayer); adminLayer = null; }
+          if (childAdminLayer) { map.removeLayer(childAdminLayer); childAdminLayer = null; }
+          map.fitBounds(bounds,{padding:[30,30],maxZoom:19});
+          drawRegionGrid();
+          status.textContent = 'Konum sınırı yüklendi; küçük piksel ızgarası etkin.';
+        } else status.textContent = 'Konum bulundu; sınır verisi kullanılamadı.';
+      } else {
+        activeRegion = null;
+        regionGrid.clearLayers();
+        drawWorldGrid();
+        status.textContent = 'Konum bulundu; ayrıntılı sınır verisi alınamadı.';
+      }
       marker = L.marker([lat, lon]).addTo(map).bindPopup(`<b>${escapeHtml(place.name || query)}</b>`).openPopup();
-      status.textContent = 'Konum bulundu. Alan seçmek için haritaya dokun.';
     } catch (error) {
       status.textContent = error.message || 'Bir hata oluştu. İnternet bağlantını kontrol et.';
     }
