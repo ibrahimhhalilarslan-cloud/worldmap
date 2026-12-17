@@ -262,10 +262,12 @@
   }
 
   let gridFrame = 0;
+  let gridRevealed = false;
   function scheduleGridDraw() {
     if (gridFrame) return;
     gridFrame = requestAnimationFrame(() => {
       gridFrame = 0;
+      if (!gridRevealed) { grid.clearLayers(); regionGrid.clearLayers(); return; }
       if (activeRegion) { grid.clearLayers(); drawRegionGrid(); }
       else { regionGrid.clearLayers(); drawWorldGrid(); }
     });
@@ -295,6 +297,7 @@
   }
   function drawWorldGrid(){
     grid.clearLayers();
+    if(!gridRevealed)return;
     const b=map.getBounds(),west=Math.max(-180,b.getWest()),east=Math.min(180,b.getEast());
     const north=Math.min(85.0511,b.getNorth()),south=Math.max(-85.0511,b.getSouth());
     if(east<=west||north<=south)return;
@@ -320,6 +323,7 @@
   }
   function drawRegionGrid(){
     regionGrid.clearLayers();
+    if(!gridRevealed)return;
     if(!activeRegion)return;
     const g=activeRegion.feature.geometry,b=activeRegion.bounds,v=map.getBounds();
     const west=b.getWest(),east=b.getEast(),top=latToY(b.getNorth()),bottom=latToY(b.getSouth());
@@ -453,6 +457,8 @@
   }
 
   map.on('click', e => {
+    gridRevealed = true;
+    scheduleGridDraw();
     if(activeRegion && !pointInGeometry(e.latlng,activeRegion.feature.geometry)){status.textContent='Yalnızca seçili bölgenin sınırları içinden alan seçebilirsin.';return;}
     const p = pixelAt(e.latlng);
     const sold = soldAt(p);
@@ -670,6 +676,13 @@
     applyZoomStyle();
   });
 
+  function concealGridUntilNextTap() {
+    gridRevealed = false;
+    grid.clearLayers();
+    regionGrid.clearLayers();
+  }
+  map.on('movestart', concealGridUntilNextTap);
+  map.on('zoomstart', concealGridUntilNextTap);
   map.on('zoomend', applyZoomStyle);
   map.on('moveend', scheduleGridDraw);
   countryBox.addEventListener('click',e=>{if(e.target.closest('[data-action="country-back"]')){activeCountry=null;activeRegion=null;countryRegion=null;parentRegion=null;if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;}regionGrid.clearLayers();if(adminLayer){map.removeLayer(adminLayer);adminLayer=null;}clearSelection();map.setView([25,10],2);renderCountryDefault();status.textContent='Dünya görünümüne dönüldü.';}});
