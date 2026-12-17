@@ -103,7 +103,7 @@
       <div><p class="section-title">Kıtalar</p><div class="legend" id="legend"></div></div>
       <div><p class="section-title">Ülke</p><div class="info" id="country"></div></div>
       <div><p class="section-title">Seçili alan</p><div class="info" id="info"></div></div>
-      <div class="hint">İpucu: Pikselleri net görmek için haritayı yakınlaştır. Bir köşeye dokun, sonra karşı köşeye dokunarak alanı büyüt.</div>
+      <div class="hint">İpucu: Her dokunuş tek bir piksel seçer. Başka bir piksele dokunursan seçim yeni piksele geçer.</div>
     </section>
   </aside>
   <section class="map-card" aria-label="Etkileşimli dünya haritası">
@@ -424,7 +424,7 @@
     selRect.bringToFront();
   }
   function renderDefault() {
-    info.innerHTML = `<h2>Bir alan seç</h2><p>Haritada bir noktaya dokun. Daha büyük bir alan için karşı köşeye de dokun. Satılan alanlar sarı çerçeveli görünür ve üzerine dokununca sahibi görünür.</p><p>En küçük birim ${SNAP} × ${SNAP} piksel (${fmt(SNAP * SNAP)} piksel).</p>`;
+    info.innerHTML = `<h2>Bir piksel seç</h2><p>Haritada dokunduğun her nokta tek bir piksel seçer. Başka bir noktaya dokunarak seçimini değiştirebilirsin. Satılan alanlar sarı çerçeveli görünür ve üzerine dokununca sahibi görünür.</p><p>En küçük birim ${SNAP} × ${SNAP} piksel (${fmt(SNAP * SNAP)} piksel).</p>`;
   }
   function renderSelection() {
     const w = selection.x1 - selection.x0, h = selection.y1 - selection.y0, count = w * h;
@@ -441,7 +441,7 @@
         ${activeRegion ? `<dt>Bölge</dt><dd>${escapeHtml(activeRegion.name)}</dd>` : ''}
       </dl>
       <div class="price">${escapeHtml(CFG.currency)}${fmt(price)}</div>
-      ${expanded ? '' : '<p>Daha büyük alan için karşı köşeye dokun.</p>'}
+      ${expanded ? '' : '<p>Tek piksel seçildi. Başka bir piksele dokunarak seçimi değiştirebilirsin.</p>'}
       <p>Bu alanı satın alma öncesinde 15 dakika ayırtabilirsin. Rezervasyon satış anlamına gelmez.</p>
       <p>Alan kodu:</p>
       <span class="code">${escapeHtml(code)}</span>
@@ -480,21 +480,12 @@
     const sold = soldAt(p);
     if (sold && !anchor) { renderOwner(sold); status.textContent = ''; return; }
     const cell = cellOf(p);
-    if (!anchor || expanded) {
-      const r = rectFromCells(cell, cell);
-      if(!selectionFitsRegion(r,e.latlng)){status.textContent='Seçim bölge sınırlarının dışına taşıyor veya çok büyük. Daha küçük bir alan seç.';return;}
-      if (overlapsSold(r)) { status.textContent = 'Bu alan satılmış.'; return; }
-      anchor = cell; selection = r; expanded = false;
-      map.removeLayer(previewRect);
-      status.textContent = '';
-    } else {
-      const r = rectFromCells(anchor, cell);
-      if(!selectionFitsRegion(r,e.latlng)){status.textContent='Seçim bölge sınırlarının dışına taşıyor. Başka bir köşe dene.';return;}
-      if (overlapsSold(r)) { status.textContent = 'Seçimde satılmış alan var. Başka bir köşe dene.'; return; }
-      selection = r; expanded = true;
-      map.removeLayer(previewRect);
-      status.textContent = '';
-    }
+    const r = rectFromCells(cell, cell);
+    if(!selectionFitsRegion(r,e.latlng)){status.textContent='Bu piksel seçili bölgenin sınırları dışında.';return;}
+    if (overlapsSold(r)) { status.textContent = 'Bu piksel satılmış.'; return; }
+    anchor = cell; selection = r; expanded = false;
+    map.removeLayer(previewRect);
+    status.textContent = '';
     drawSelection();
     renderSelection();
   }
@@ -631,8 +622,8 @@
             // Bölge seçildikten sonra tıklanabilir ülke-bölge katmanını kaldır.
             // Aksi halde her harita dokunuşu aynı poligon click olayına gider ve piksel seçimi çalışmaz.
             if(adminLayer){map.removeLayer(adminLayer);adminLayer=null;}
-            map.fitBounds(activeRegion.bounds,{padding:[30,30],maxZoom:14,animate:false});
-            if(map.getZoom()<14)map.setZoom(14,{animate:false});
+            map.fitBounds(activeRegion.bounds,{padding:[30,30],maxZoom:19,animate:false});
+            if(map.getZoom()<19)map.setZoom(19,{animate:false});
             drawRegionGrid();
             status.textContent=name+' alt bölgeleri aranıyor...';
             info.innerHTML='<h2>'+escapeHtml(name)+'</h2><p>Alt idari birimler yükleniyor. Bu sırada üst bölge içinde piksel seçebilirsin.</p><button class="secondary" data-action="regions-back">İl / bölge listesine dön</button>';
@@ -698,8 +689,8 @@
             // Alt bölge seçimi tamamlandı; tıklanabilir ADM2 katmanını kaldır ki harita
             // dokunuşları yeniden piksel seçim olayına ulaşsın.
             if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;}
-            map.fitBounds(activeRegion.bounds,{padding:[30,30],maxZoom:16,animate:false});
-            if(map.getZoom()<16)map.setZoom(16,{animate:false});
+            map.fitBounds(activeRegion.bounds,{padding:[30,30],maxZoom:19,animate:false});
+            if(map.getZoom()<19)map.setZoom(19,{animate:false});
             drawRegionGrid();
             status.textContent=name+' seçildi. Alt bölgeye özel piksel alanı etkin.';
             info.innerHTML='<h2>'+escapeHtml(name)+'</h2><p>'+escapeHtml(parent.name)+' içindeki bağımsız alt bölge.</p><p>Bu alanın seçimleri diğer bölgelerden ayrıdır.</p><span class="code">'+escapeHtml(String(id))+'</span><button class="secondary" data-action="districts-back">Üst bölgeye dön</button>';
