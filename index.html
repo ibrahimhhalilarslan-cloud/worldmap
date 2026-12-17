@@ -59,6 +59,7 @@
     .hint{font-size:12px;color:var(--muted)}
     .map-card{position:sticky;top:16px;height:calc(100vh - 106px);min-height:560px}
     .map-card::after{content:"";position:absolute;inset:0;z-index:401;pointer-events:none;background:radial-gradient(ellipse at center,transparent 58%,#050e1cb0 100%)}
+    #globe-view{position:absolute;inset:0;z-index:420;background:radial-gradient(ellipse at 50% 45%,#102d50 0%,#061426 48%,#020711 100%);display:none;overflow:hidden}#globe-view canvas{display:block;width:100%;height:100%;touch-action:none}.view-switch{display:flex;gap:6px}.view-switch button{padding:7px 10px;font-size:12px}.view-switch button.active{background:linear-gradient(135deg,#0e7490,#2563eb)}
     .map-top{position:absolute;z-index:500;top:14px;left:14px;right:14px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
     .map-pill{pointer-events:auto;background:#06142aea;border:1px solid #294461;border-radius:12px;padding:9px 12px;color:#dce9f7;font-size:12px;box-shadow:0 5px 20px #0004;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
     .dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
@@ -109,9 +110,9 @@
   <section class="map-card" aria-label="Etkileşimli dünya haritası">
     <div class="map-top">
       <div class="map-pill"><span><i class="dot" style="background:#8ab8ff"></i>Izgara</span><span><i class="dot" style="background:#ffd166"></i>Satıldı</span><span><i class="dot" style="background:#fff"></i>Seçili</span></div>
-      <div class="map-pill">Natural Earth · OpenStreetMap</div>
+      <div class="map-pill"><span class="view-switch"><button id="view2d" class="secondary active" type="button">2D Harita</button><button id="view3d" type="button">3D Dünya</button></span></div>
     </div>
-    <div id="map"></div>
+    <div id="map"></div><div id="globe-view" aria-label="Etkileşimli üç boyutlu Dünya küresi"></div>
   </section>
 </main>
 <footer>Ülke sınırları Natural Earth. İdari sınırlar geoBoundaries verilerinden yüklenir; ülkeye göre kaynak ve lisans koşulları değişebilir. Yakın görünüm haritası © OpenStreetMap katkıda bulunanları. Arama OpenStreetMap Nominatim ile sağlanır.</footer>
@@ -775,6 +776,58 @@
   renderDefault();
   renderCountryDefault();
   setTimeout(() => map.invalidateSize(), 250);
+})();
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(() => {
+  const view2d=document.getElementById('view2d'), view3d=document.getElementById('view3d');
+  const mapEl=document.getElementById('map'), globeEl=document.getElementById('globe-view');
+  let renderer, scene, camera, globe, frame=0, drag=false, lastX=0, lastY=0, targetX=0, targetY=0, zoom=5.2, textureLoaded=false;
+  function initGlobe(){
+    if(renderer)return;
+    if(!window.THREE){globeEl.innerHTML='<p style="padding:24px;color:#fff">3D kütüphanesi yüklenemedi. İnternet bağlantını kontrol et.</p>';return;}
+    scene=new THREE.Scene();
+    camera=new THREE.PerspectiveCamera(38,1,.1,100); camera.position.z=zoom;
+    renderer=new THREE.WebGLRenderer({antialias:true,alpha:true}); renderer.setPixelRatio(Math.min(devicePixelRatio||1,2)); renderer.setSize(globeEl.clientWidth,globeEl.clientHeight); globeEl.appendChild(renderer.domElement);
+    scene.add(new THREE.AmbientLight(0x8aaed8,1.35));
+    const sun=new THREE.DirectionalLight(0xffffff,2.1);sun.position.set(4,2,5);scene.add(sun);
+    const group=new THREE.Group();scene.add(group);
+    const geometry=new THREE.SphereGeometry(1.55,96,96);
+    const material=new THREE.MeshPhongMaterial({color:0x23649b,emissive:0x061c35,shininess:18,specular:0x3b82f6});
+    globe=new THREE.Mesh(geometry,material);group.add(globe);
+    const loader=new THREE.TextureLoader();loader.setCrossOrigin('anonymous');
+    loader.load('https://threejs.org/examples/textures/planets/earth_atmos_2048.jpg',t=>{material.map=t;material.color.set(0xffffff);material.needsUpdate=true;textureLoaded=true;},undefined,()=>{});
+    const cloudGeo=new THREE.SphereGeometry(1.57,64,64);
+    const cloudMat=new THREE.MeshBasicMaterial({color:0x2c9cff,transparent:true,opacity:.10,side:THREE.BackSide});
+    const halo=new THREE.Mesh(new THREE.SphereGeometry(1.68,64,64),new THREE.MeshBasicMaterial({color:0x168bff,transparent:true,opacity:.13,side:THREE.BackSide}));group.add(halo);
+    const starsGeo=new THREE.BufferGeometry(),positions=[];
+    for(let i=0;i<1300;i++){const r=8+Math.random()*18,a=Math.random()*Math.PI*2,b=Math.acos(2*Math.random()-1);positions.push(r*Math.sin(b)*Math.cos(a),r*Math.cos(b),r*Math.sin(b)*Math.sin(a));}
+    starsGeo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+    scene.add(new THREE.Points(starsGeo,new THREE.PointsMaterial({color:0x9bcaff,size:.035,transparent:true,opacity:.8})));
+    globe.userData.group=group;
+    const resize=()=>{const w=globeEl.clientWidth,h=globeEl.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);};
+    new ResizeObserver(resize).observe(globeEl);resize();
+    const animate=()=>{frame=requestAnimationFrame(animate);group.rotation.y+=(targetX-group.rotation.y)*.08;group.rotation.x+=(targetY-group.rotation.x)*.08;if(!drag)group.rotation.y+=.0007;renderer.render(scene,camera);};
+    animate();
+    const canvas=renderer.domElement;
+    canvas.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId);});
+    canvas.addEventListener('pointermove',e=>{if(!drag)return;targetX+=(e.clientX-lastX)*.006;targetY=Math.max(-1.25,Math.min(1.25,targetY+(e.clientY-lastY)*.006));lastX=e.clientX;lastY=e.clientY;});
+    const stop=()=>{drag=false;};canvas.addEventListener('pointerup',stop);canvas.addEventListener('pointercancel',stop);
+    canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(2.4,Math.min(9,zoom+e.deltaY*.004));camera.position.z=zoom;},{passive:false});
+    let pinch=0;
+    canvas.addEventListener('touchstart',e=>{if(e.touches.length===2)pinch=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);},{passive:true});
+    canvas.addEventListener('touchmove',e=>{if(e.touches.length===2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);zoom=Math.max(2.4,Math.min(9,zoom+(pinch-d)*.012));camera.position.z=zoom;pinch=d;}},{passive:true});
+  }
+  function setMode(mode){
+    const is3d=mode==='3d';globeEl.style.display=is3d?'block':'none';mapEl.style.visibility=is3d?'hidden':'visible';
+    view3d.classList.toggle('active',is3d);view2d.classList.toggle('active',!is3d);
+    if(is3d){initGlobe();if(window.L&&window.worldMapInstance)window.worldMapInstance.invalidateSize();}
+    else if(window.L){setTimeout(()=>{const container=mapEl;container.style.visibility='visible';window.dispatchEvent(new Event('resize'));},50);}
+  }
+  view3d.addEventListener('click',()=>setMode('3d'));view2d.addEventListener('click',()=>setMode('2d'));
+  globeEl.addEventListener('dblclick',()=>{targetX=0;targetY=0;zoom=5.2;if(camera)camera.position.z=zoom;});
 })();
 </script>
 </body>
