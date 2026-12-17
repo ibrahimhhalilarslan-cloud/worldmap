@@ -88,7 +88,6 @@
       <div>
         <h1>Dünyada yerini al.</h1>
         <p class="sub">Dünya haritasını 1.000.000 × 1.000.000 küçük piksel hücresine böldük. Bir alan seç, logonu ve linkini yerleştir.</p>
-        <div class="progress" aria-hidden="true"><i id="bar"></i></div>
         <p class="stats" id="stats"></p>
       </div>
       <div>
@@ -203,8 +202,11 @@
   const overlapsSold = r => soldBlocks.some(s => r.x0 < s.x + s.w && r.x1 > s.x && r.y0 < s.y + s.h && r.y1 > s.y);
   const soldAt = p => soldBlocks.find(s => p.px >= s.x && p.px < s.x + s.w && p.py >= s.y && p.py < s.y + s.h);
 
-  document.getElementById('stats').textContent = `${fmt(soldPixels)} / ${fmt(TOTAL)} piksel satıldı · Birim fiyat: ${CFG.currency}${fmt(CFG.pixelPriceUsd)} / piksel`;
-  document.getElementById('bar').style.width = Math.max(soldPixels > 0 ? 0.5 : 0, soldPixels / TOTAL * 100) + '%';
+  // Izgara 10^12 hücre olduğundan yüzde göstermek anlamsız; satılan alan ve piksel sayısını göster.
+  function renderSoldStats() {
+    document.getElementById('stats').textContent = `${fmt(soldBlocks.length)} alan satıldı (${fmt(soldPixels)} piksel) · Birim fiyat: ${CFG.currency}${fmt(CFG.pixelPriceUsd)} / piksel`;
+  }
+  renderSoldStats();
 
   // ---- Harita ----
   const worldBounds = [[-85.0511, -180], [85.0511, 180]];
@@ -397,8 +399,7 @@
     const local = regionId === 'WORLD' ? (CFG.sold || []).filter(s => s && [s.x,s.y,s.w,s.h].every(Number.isFinite)) : [];
     soldBlocks = [...local, ...remote];
     soldPixels = soldBlocks.reduce((sum, s) => sum + s.w * s.h, 0);
-    document.getElementById('stats').textContent = `${fmt(soldPixels)} / ${fmt(TOTAL)} piksel satıldı · Birim fiyat: ${CFG.currency}${fmt(CFG.pixelPriceUsd)} / piksel`;
-    document.getElementById('bar').style.width = Math.max(soldPixels > 0 ? .5 : 0, soldPixels / TOTAL * 100) + '%';
+    renderSoldStats();
     drawSoldBlocks();
   }
   drawSoldBlocks();
@@ -448,7 +449,7 @@
         <button class="secondary" data-action="clear">Temizle</button>
       </div>
       ${activeRegion ? '<p>Bu seçim yalnızca seçili idari bölgenin yerel piksel alanına aittir.</p>' : ''}
-      <p style="margin-top:10px">Ödeme altyapısı henüz bağlanmadı; rezervasyon için ödeme alınmaz.</p>
+      <p style="margin-top:10px">${safeUrl(CFG.paymentLink) ? 'Alanı ayırdıktan sonra ödeme sayfasına geçebilirsin.' : 'Ödeme altyapısı henüz bağlanmadı; rezervasyon için ödeme alınmaz.'}</p>
       ${mail}`;
     info.dataset.code = code;
   }
@@ -544,6 +545,10 @@
     if (action === 'districts-back') { gridRevealed=true; activeRegion=parentRegion; clearSelection(); if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;} if(parentRegion) map.fitBounds(parentRegion.bounds,{padding:[28,28],maxZoom:9}); drawRegionGrid(); info.innerHTML='<h2>'+escapeHtml(parentRegion ? parentRegion.name : 'Bölge')+'</h2><p>Üst bölgeye dönüldü.</p><button class="secondary" data-action="regions-back">İl / bölge listesine dön</button>'; status.textContent='Üst bölge görünümü.'; }
     if (action === 'regions-back') { gridRevealed=true; activeRegion=countryRegion; parentRegion=null; clearSelection(); if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;} if(activeCountryBounds) map.fitBounds(activeCountryBounds,{padding:[28,28],maxZoom:6}); drawRegionGrid(); if(activeCountry)loadAdminRegions(activeCountry); info.innerHTML='<h2>'+escapeHtml(countryRegion ? countryRegion.name : 'Ülke')+'</h2><p>Ülke sınırları içinde küçük piksellerden alan seçebilirsin.</p>'; status.textContent='Ülke içi piksel ızgarası etkin.'; }
     if (action === 'clear') { clearSelection(); status.textContent = ''; }
+    if (action === 'pay') {
+      const link = safeUrl(CFG.paymentLink);
+      if (link) window.open(link, '_blank', 'noopener');
+    }
     if (action === 'reserve') {
       if (!db || !selection) return;
       btn.disabled = true;
@@ -572,8 +577,14 @@
         if (!reserveResponse.ok) throw new Error(result.error || 'Bilinmeyen hata');
         const reservationId = String(result.reservation_id);
         clearSelection();
-        info.innerHTML = '<h2>Alan 15 dakika için ayrıldı</h2><p>Bu işlem ödeme veya satış tamamlandığı anlamına gelmez.</p><p>Rezervasyon kodu:</p><span class="code">' + escapeHtml(reservationId) + '</span>';
-        status.textContent = 'Bot kontrolü geçti. Rezervasyon oluşturuldu; ödeme henüz alınmadı.';
+        const hasPay = !!safeUrl(CFG.paymentLink);
+        const mailLine = CFG.contactEmail ? '<p>Logonu ve web sitesi adresini şu adrese gönder: <span class="code" style="display:inline;padding:2px 6px">' + escapeHtml(CFG.contactEmail) + '</span></p>' : '';
+        info.dataset.code = reservationId;
+        info.innerHTML = '<h2>Alan 15 dakika için ayrıldı</h2><p>Bu işlem ödeme veya satış tamamlandığı anlamına gelmez.</p><p>Rezervasyon kodu:</p><span class="code">' + escapeHtml(reservationId) + '</span>'
+          + (hasPay
+            ? '<p>Ödemeyi yaparken not alanına bu kodu yaz. Süre dolarsa alan başkasına açılır.</p><div class="btn-row"><button data-action="pay">Ödemeye geç</button><button class="secondary" data-action="copy">Kodu kopyala</button></div>' + mailLine
+            : '<p>Ödeme henüz açılmadı. Bu kodu sakla.</p><div class="btn-row"><button class="secondary" data-action="copy">Kodu kopyala</button></div>');
+        status.textContent = hasPay ? 'Alan ayrıldı. Ödeme için kodu not alanına yaz.' : 'Bot kontrolü geçti. Rezervasyon oluşturuldu; ödeme henüz alınmadı.';
       } catch (error) {
         status.textContent = 'Rezervasyon yapılamadı: ' + (error.message || 'Lütfen tekrar dene.');
         btn.disabled = false;
