@@ -113,8 +113,9 @@
     <div id="map"></div>
   </section>
 </main>
-<footer>Ülke sınırları Natural Earth, yakın görünüm haritası © OpenStreetMap katkıda bulunanları. Arama OpenStreetMap Nominatim ile sağlanır.</footer>
+<footer>Ülke sınırları Natural Earth. İdari sınırlar geoBoundaries verilerinden yüklenir; ülkeye göre kaynak ve lisans koşulları değişebilir. Yakın görünüm haritası © OpenStreetMap katkıda bulunanları. Arama OpenStreetMap Nominatim ile sağlanır.</footer>
 <script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
 (() => {
@@ -132,7 +133,8 @@
   }
 
   // ---- Ayarlar (config.js) ----
-  const CFG = Object.assign({pixelPriceUsd: 1, currency: '$', paymentLink: '', contactEmail: '', snap: 10, sold: []}, window.WORLDMAP_CONFIG || {});
+  const CFG = Object.assign({pixelPriceUsd: 1, currency: '$', paymentLink: '', contactEmail: '', snap: 10, sold: [], supabaseUrl: '', supabasePublishableKey: ''}, window.WORLDMAP_CONFIG || {});
+  const db = window.supabase && CFG.supabaseUrl && CFG.supabasePublishableKey ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabasePublishableKey) : null;
   const GRID = 1000;
   const SNAP = (GRID % CFG.snap === 0) ? CFG.snap : 10;
   const CELLS = GRID / SNAP;
@@ -145,10 +147,47 @@
   const pxToLng = x => -180 + x * UNIT;
   const pyToLat = y => yToLat(180 - y * UNIT);
   function pixelBounds(x0, y0, x1, y1) { return [[pyToLat(y1), pxToLng(x0)], [pyToLat(y0), pxToLng(x1)]]; }
-  function pixelAt(latlng) {
-    const px = Math.floor((latlng.lng + 180) / UNIT);
-    const py = Math.floor((180 - latToY(latlng.lat)) / UNIT);
-    return {px: Math.min(GRID - 1, Math.max(0, px)), py: Math.min(GRID - 1, Math.max(0, py))};
+  // Her idari bölge kendi yerel 1000×1000 piksel koordinat alanına sahiptir.
+  let activeCountry = null, activeCountryBounds = null, countryRegion = null, activeRegion = null, adminLayer = null, childAdminLayer = null, adminRequest = 0, childAdminRequest = 0, parentRegion = null;
+  function pointInRing(point, ring) {
+    let inside=false;
+    for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+      const a=ring[i],b=ring[j];
+      if(((a[1]>point[1])!==(b[1]>point[1])) && point[0]<(b[0]-a[0])*(point[1]-a[1])/(b[1]-a[1]||1e-12)+a[0]) inside=!inside;
+    }
+    return inside;
+  }
+  function pointInGeometry(latlng,geometry){
+    if(!geometry)return false;
+    const point=[latlng.lng,latlng.lat];
+    const polys=geometry.type==='Polygon'?[geometry.coordinates]:geometry.type==='MultiPolygon'?geometry.coordinates:[];
+    return polys.some(poly=>pointInRing(point,poly[0])&&!poly.slice(1).some(r=>pointInRing(point,r)));
+  }
+  function regionPixelAt(latlng){
+    const b=activeRegion.bounds, x=(latlng.lng-b.getWest())/(b.getEast()-b.getWest());
+    const top=latToY(b.getNorth()),bottom=latToY(b.getSouth()),y=(top-latToY(latlng.lat))/(top-bottom);
+    return {px:Math.min(GRID-1,Math.max(0,Math.floor(x*GRID))),py:Math.min(GRID-1,Math.max(0,Math.floor(y*GRID)))};
+  }
+  function pixelAt(latlng){
+    if(activeRegion)return regionPixelAt(latlng);
+    const px=Math.floor((latlng.lng+180)/UNIT),py=Math.floor((180-latToY(latlng.lat))/UNIT);
+    return {px:Math.min(GRID-1,Math.max(0,px)),py:Math.min(GRID-1,Math.max(0,py))};
+  }
+  function activePixelBounds(x0,y0,x1,y1){
+    if(!activeRegion)return pixelBounds(x0,y0,x1,y1);
+    const b=activeRegion.bounds,west=b.getWest()+(b.getEast()-b.getWest())*x0/GRID,east=b.getWest()+(b.getEast()-b.getWest())*x1/GRID;
+    const top=latToY(b.getNorth()),bottom=latToY(b.getSouth());
+    return [[yToLat(top-(top-bottom)*y1/GRID),west],[yToLat(top-(top-bottom)*y0/GRID),east]];
+  }
+  function selectionFitsRegion(r){
+    if(!activeRegion)return true;
+    const cells=((r.x1-r.x0)/SNAP)*((r.y1-r.y0)/SNAP);
+    if(cells>10000)return false;
+    for(let x=r.x0;x<r.x1;x+=SNAP)for(let y=r.y0;y<r.y1;y+=SNAP){
+      const b=activePixelBounds(x,y,x+SNAP,y+SNAP),center={lat:(b[0][0]+b[1][0])/2,lng:(b[0][1]+b[1][1])/2};
+      if(!pointInGeometry(center,activeRegion.feature.geometry))return false;
+    }
+    return true;
   }
   const cellOf = p => ({cx: Math.floor(p.px / SNAP), cy: Math.floor(p.py / SNAP)});
 
@@ -160,8 +199,9 @@
   }
 
   // ---- Satılan alanlar ----
-  const soldBlocks = (CFG.sold || []).filter(s => s && [s.x, s.y, s.w, s.h].every(Number.isFinite));
-  const soldPixels = soldBlocks.reduce((sum, s) => sum + s.w * s.h, 0);
+  let soldBlocks = (CFG.sold || []).filter(s => s && [s.x, s.y, s.w, s.h].every(Number.isFinite));
+  let soldPixels = soldBlocks.reduce((sum, s) => sum + s.w * s.h, 0);
+  let soldLoadToken = 0;
   const overlapsSold = r => soldBlocks.some(s => r.x0 < s.x + s.w && r.x1 > s.x && r.y0 < s.y + s.h && r.y1 > s.y);
   const soldAt = p => soldBlocks.find(s => p.px >= s.x && p.px < s.x + s.w && p.py >= s.y && p.py < s.y + s.h);
 
@@ -171,6 +211,8 @@
   // ---- Harita ----
   const worldBounds = [[-85.0511, -180], [85.0511, 180]];
   const map = L.map('map', {preferCanvas: true, minZoom: 2, maxBounds: worldBounds, maxBoundsViscosity: 1}).setView([25, 10], 2);
+  map.createPane('adminRegions').style.zIndex = 410;
+  map.createPane('regionGrid').style.zIndex = 430;
   map.createPane('logos').style.zIndex = 450;
   map.attributionControl.addAttribution('Ülke sınırları: Natural Earth');
 
@@ -214,7 +256,8 @@
     const pop = Number(p.POP_EST);
     countryBox.innerHTML = `
       <div class="crow"><span class="flag">${flagOf(p)}</span><div><h3>${escapeHtml(name)}</h3><p>${escapeHtml(contName(p.CONTINENT))}</p></div></div>
-      <dl class="rows"><dt>Nüfus (tahmini)</dt><dd>${pop > 0 ? fmt(pop) : '-'}</dd></dl>`;
+      <dl class="rows"><dt>Nüfus (tahmini)</dt><dd>${pop > 0 ? fmt(pop) : '-'}</dd></dl>
+      <button class="secondary" data-action="country-back">Dünya haritasına dön</button>`;
   }
 
   function applyZoomStyle() {
@@ -225,7 +268,8 @@
     tiles.setOpacity(geoState === 'ok' ? Math.min(1, Math.max(0, (z - 3.5) / 2.5)) : 1);
     fillOp = z <= 3 ? .82 : z === 4 ? .30 : z === 5 ? .12 : .045;
     if (countries) countries.setStyle(styleFn);
-    grid.setStyle({opacity: gridOpacity(z)});
+    grid.setStyle({opacity: activeRegion ? 0 : gridOpacity(z)});
+    if(activeRegion) drawRegionGrid(); else regionGrid.clearLayers();
   }
 
   // ---- Izgara çizgileri ----
@@ -236,16 +280,82 @@
     lines.push([[pyToLat(y), -180], [pyToLat(y), 180]]);
   }
   const grid = L.polyline(lines, {color: '#8ab8ff', weight: 1, opacity: .1, interactive: false}).addTo(map);
+  const regionGrid = L.layerGroup().addTo(map);
+  function drawRegionGrid(){
+    regionGrid.clearLayers();
+    if(!activeRegion || map.getZoom()<5)return;
+    const g=activeRegion.feature.geometry,b=activeRegion.bounds;
+    const west=b.getWest(),east=b.getEast(),top=latToY(b.getNorth()),bottom=latToY(b.getSouth());
+    const polys=g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];
+    const rings=polys.flat();
+    const toXY=coord=>[(coord[0]-west)/(east-west)*GRID,(top-latToY(coord[1]))/(top-bottom)*GRID];
+    const toLatLng=(x,y)=>L.latLng(yToLat(top-(top-bottom)*y/GRID),west+(east-west)*x/GRID);
+    const lines=[];
+    for(let k=0;k<=GRID/SNAP;k++){
+      const pos=k*SNAP;
+      for(const vertical of [true,false]){
+        const hits=[];
+        for(const ring of rings){
+          for(let i=0;i<ring.length-1;i++){
+            const p=toXY(ring[i]),q=toXY(ring[i+1]);
+            const a=vertical?p[0]:p[1],d=vertical?q[0]:q[1];
+            if((a<=pos&&d>pos)||(d<=pos&&a>pos)){
+              const t=(pos-a)/(d-a),v=vertical?p[1]+t*(q[1]-p[1]):p[0]+t*(q[0]-p[0]);
+              hits.push(v);
+            }
+          }
+        }
+        hits.sort((a,b)=>a-b);
+        for(let i=0;i<hits.length-1;i++){
+          const lo=hits[i],hi=hits[i+1],mid=(lo+hi)/2;
+          const ll=vertical?toLatLng(pos,mid):toLatLng(mid,pos);
+          if(pointInGeometry(ll,g)){
+            lines.push(vertical?[toLatLng(pos,lo),toLatLng(pos,hi)]:[toLatLng(lo,pos),toLatLng(hi,pos)]);
+          }
+        }
+      }
+    }
+    if(lines.length)L.polyline(lines,{pane:'regionGrid',color:'#8ab8ff',weight:1.35,opacity:.95,interactive:false}).addTo(regionGrid);
+    // Izgara, il/ilçe poligonlarının dolgu katmanının üstünde görünmeli.
+    regionGrid.bringToFront();
+  }
   const gridOpacity = z => z >= 8 ? .28 : z >= 6 ? .18 : z >= 4 ? .10 : .06;
 
-  // ---- Satılan alanlar ----
+  // ---- Veritabanından satılmış alanlar ----
   const soldRects = [];
-  soldBlocks.forEach(s => {
-    const b = pixelBounds(s.x, s.y, s.x + s.w, s.y + s.h);
-    const logo = s.logo ? safeUrl(s.logo) : '';
-    if (logo) L.imageOverlay(logo, b, {pane: 'logos', interactive: false, alt: s.name || ''}).addTo(map);
-    soldRects.push(L.rectangle(b, {color: '#ffd166', weight: 2, opacity: .95, fillColor: '#ffd166', fillOpacity: logo ? 0 : .2, interactive: false}).addTo(map));
-  });
+  function drawSoldBlocks() {
+    soldRects.forEach(layer => map.removeLayer(layer));
+    soldRects.length = 0;
+    soldBlocks.forEach(s => {
+      const bounds = activePixelBounds(s.x, s.y, s.x + s.w, s.y + s.h);
+      const logo = s.logo ? safeUrl(s.logo) : '';
+      if (logo) L.imageOverlay(logo, bounds, {pane: 'logos', interactive: false, alt: s.name || ''}).addTo(map);
+      soldRects.push(L.rectangle(bounds, {color: '#ffd166', weight: 2, opacity: .95, fillColor: '#ffd166', fillOpacity: logo ? 0 : .2, interactive: false}).addTo(map));
+    });
+  }
+  async function refreshSoldBlocks() {
+    const token = ++soldLoadToken;
+    const regionId = activeRegion ? String(activeRegion.id) : 'WORLD';
+    let remote = [];
+    if (db) {
+      const result = await db.from('pixel_blocks').select('region_id,region_name,x0,y0,x1,y1,owner_name,website_url,logo_url').eq('region_id', regionId).eq('status', 'sold');
+      if (result.error) {
+        if (token === soldLoadToken) status.textContent = 'Satış kayıtları yüklenemedi: ' + result.error.message;
+        return;
+      }
+      remote = (result.data || []).map(row => ({x:row.x0,y:row.y0,w:row.x1-row.x0,h:row.y1-row.y0,name:row.owner_name||row.region_name||'Satılmış alan',url:row.website_url,logo:row.logo_url}));
+    }
+    if (token !== soldLoadToken) return;
+    const local = regionId === 'WORLD' ? (CFG.sold || []).filter(s => s && [s.x,s.y,s.w,s.h].every(Number.isFinite)) : [];
+    soldBlocks = [...local, ...remote];
+    soldPixels = soldBlocks.reduce((sum, s) => sum + s.w * s.h, 0);
+    document.getElementById('stats').textContent = `${fmt(soldPixels)} / ${fmt(TOTAL)} piksel satıldı · Birim fiyat: ${CFG.currency}${fmt(CFG.pixelPriceUsd)} / piksel`;
+    document.getElementById('bar').style.width = Math.max(soldPixels > 0 ? .5 : 0, soldPixels / TOTAL * 100) + '%';
+    drawSoldBlocks();
+  }
+  drawSoldBlocks();
+  refreshSoldBlocks();
+  if (!db) status.textContent = 'Veritabanı ayarları bulunamadı; çevrimdışı mod.';
 
   // ---- Seçim ----
   let anchor = null, selection = null, expanded = false, marker = null;
@@ -258,7 +368,7 @@
   }
   function drawSelection() {
     if (!selection) { map.removeLayer(selRect); map.removeLayer(previewRect); return; }
-    selRect.setBounds(pixelBounds(selection.x0, selection.y0, selection.x1, selection.y1)).addTo(map);
+    selRect.setBounds(activePixelBounds(selection.x0, selection.y0, selection.x1, selection.y1)).addTo(map);
     selRect.bringToFront();
   }
   function renderDefault() {
@@ -267,8 +377,8 @@
   function renderSelection() {
     const w = selection.x1 - selection.x0, h = selection.y1 - selection.y0, count = w * h;
     const price = count * CFG.pixelPriceUsd;
-    const code = `${selection.x0},${selection.y0},${w}x${h}`;
-    const canBuy = !!safeUrl(CFG.paymentLink);
+    const code = `${activeRegion ? activeRegion.id + '|' : 'WORLD|'}${selection.x0},${selection.y0},${w}x${h}`;
+    const canReserve = !!db;
     const mail = CFG.contactEmail ? `<p>Sorular için: <span class="code" style="display:inline;padding:2px 6px">${escapeHtml(CFG.contactEmail)}</span></p>` : '';
     info.innerHTML = `
       <h2>Seçili alan</h2>
@@ -276,17 +386,21 @@
         <dt>Boyut</dt><dd>${fmt(w)} × ${fmt(h)} piksel</dd>
         <dt>Toplam</dt><dd>${fmt(count)} piksel</dd>
         <dt>Konum</dt><dd>x ${fmt(selection.x0)}, y ${fmt(selection.y0)}</dd>
+        ${activeRegion ? `<dt>Bölge</dt><dd>${escapeHtml(activeRegion.name)}</dd>` : ''}
       </dl>
       <div class="price">${escapeHtml(CFG.currency)}${fmt(price)}</div>
       ${expanded ? '' : '<p>Daha büyük alan için karşı köşeye dokun.</p>'}
-      <p>Ödeme notuna bu kodu yaz:</p>
+      <p>Bu alanı satın alma öncesinde 15 dakika ayırtabilirsin. Rezervasyon satış anlamına gelmez.</p>
+      <p>Alan kodu:</p>
       <span class="code">${escapeHtml(code)}</span>
+      <div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden"><label>Web sitesi<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
       <div class="btn-row">
-        <button data-action="buy" ${canBuy ? '' : 'disabled'}>${canBuy ? 'Satın al' : 'Satın alma yakında'}</button>
+        <button data-action="reserve" ${canReserve ? '' : 'disabled'}>${canReserve ? '15 dk alanı ayır' : 'Veritabanı bağlantısı yok'}</button>
         <button class="secondary" data-action="copy">Kodu kopyala</button>
         <button class="secondary" data-action="clear">Temizle</button>
       </div>
-      <p style="margin-top:10px">Ödemeden sonra logonu ve linkini bize gönder, alanını haritaya işleriz.</p>
+      ${activeRegion ? '<p>Bu seçim yalnızca seçili idari bölgenin yerel piksel alanına aittir.</p>' : ''}
+      <p style="margin-top:10px">Ödeme altyapısı henüz bağlanmadı; rezervasyon için ödeme alınmaz.</p>
       ${mail}`;
     info.dataset.code = code;
   }
@@ -300,22 +414,25 @@
       ${url ? `<p><a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer nofollow sponsored">Siteyi ziyaret et</a></p>` : ''}`;
   }
   function clearSelection() {
-    anchor = null; selection = null; expanded = false; drawSelection(); renderDefault();
+    anchor = null; selection = null; expanded = false; drawSelection(); renderDefault(); refreshSoldBlocks();
   }
 
   map.on('click', e => {
+    if(activeRegion && !pointInGeometry(e.latlng,activeRegion.feature.geometry)){status.textContent='Yalnızca seçili bölgenin sınırları içinden alan seçebilirsin.';return;}
     const p = pixelAt(e.latlng);
     const sold = soldAt(p);
     if (sold && !anchor) { renderOwner(sold); status.textContent = ''; return; }
     const cell = cellOf(p);
     if (!anchor || expanded) {
       const r = rectFromCells(cell, cell);
+      if(!selectionFitsRegion(r)){status.textContent='Seçim bölge sınırlarının dışına taşıyor veya çok büyük. Daha küçük bir alan seç.';return;}
       if (overlapsSold(r)) { status.textContent = 'Bu alan satılmış.'; return; }
       anchor = cell; selection = r; expanded = false;
       map.removeLayer(previewRect);
       status.textContent = '';
     } else {
       const r = rectFromCells(anchor, cell);
+      if(!selectionFitsRegion(r)){status.textContent='Seçim bölge sınırlarının dışına taşıyor. Başka bir köşe dene.';return;}
       if (overlapsSold(r)) { status.textContent = 'Seçimde satılmış alan var. Başka bir köşe dene.'; return; }
       selection = r; expanded = true;
       map.removeLayer(previewRect);
@@ -328,20 +445,66 @@
   map.on('mousemove', e => {
     if (!anchor || expanded) return;
     const r = rectFromCells(anchor, cellOf(pixelAt(e.latlng)));
-    if (overlapsSold(r)) { map.removeLayer(previewRect); return; }
-    previewRect.setBounds(pixelBounds(r.x0, r.y0, r.x1, r.y1)).addTo(map);
+    if (overlapsSold(r) || !selectionFitsRegion(r)) { map.removeLayer(previewRect); return; }
+    previewRect.setBounds(activePixelBounds(r.x0, r.y0, r.x1, r.y1)).addTo(map);
     previewRect.bringToFront();
   });
   map.getContainer().addEventListener('mouseleave', () => map.removeLayer(previewRect));
+
+  async function solveReservationProof(challenge) {
+    for (let nonce = 0; nonce < 10000000; nonce++) {
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(challenge + ':' + nonce)));
+      if (digest[0] === 0 && digest[1] === 0) return String(nonce);
+      if (nonce > 0 && nonce % 1200 === 0) {
+        status.textContent = 'Bot koruması doğrulanıyor...';
+        await new Promise(resolve => setTimeout(resolve, 0));
+      }
+    }
+    throw new Error('Güvenlik doğrulaması tamamlanamadı. Tekrar dene.');
+  }
 
   info.addEventListener('click', async e => {
     const btn = e.target.closest('button[data-action]');
     if (!btn || btn.disabled) return;
     const action = btn.dataset.action;
+    if (action === 'districts-back') { activeRegion=parentRegion; clearSelection(); if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;} if(parentRegion) map.fitBounds(parentRegion.bounds,{padding:[28,28],maxZoom:9}); drawRegionGrid(); info.innerHTML='<h2>'+escapeHtml(parentRegion ? parentRegion.name : 'Bölge')+'</h2><p>Üst bölgeye dönüldü.</p><button class="secondary" data-action="regions-back">İl / bölge listesine dön</button>'; status.textContent='Üst bölge görünümü.'; }
+    if (action === 'regions-back') { activeRegion=countryRegion; parentRegion=null; clearSelection(); if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;} if(activeCountryBounds) map.fitBounds(activeCountryBounds,{padding:[28,28],maxZoom:6}); drawRegionGrid(); info.innerHTML='<h2>'+escapeHtml(countryRegion ? countryRegion.name : 'Ülke')+'</h2><p>Ülke sınırları içinde küçük piksellerden alan seçebilirsin.</p>'; status.textContent='Ülke içi piksel ızgarası etkin.'; }
     if (action === 'clear') { clearSelection(); status.textContent = ''; }
-    if (action === 'buy') {
-      const link = safeUrl(CFG.paymentLink);
-      if (link) window.open(link, '_blank', 'noopener');
+    if (action === 'reserve') {
+      if (!db || !selection) return;
+      btn.disabled = true;
+      btn.textContent = 'Ayırtılıyor...';
+      const regionId = activeRegion ? String(activeRegion.id) : 'WORLD';
+      const regionName = activeRegion ? activeRegion.name : 'Dünya';
+      try {
+        const endpoint = CFG.supabaseUrl.replace(/\/$/, '') + '/functions/v1/worldmap-reserve';
+        const apiHeaders = { 'apikey': CFG.supabasePublishableKey };
+        const challengeResponse = await fetch(endpoint + '?action=challenge', {headers: apiHeaders});
+        const challengeData = await challengeResponse.json();
+        if (!challengeResponse.ok || !challengeData.challenge) throw new Error(challengeData.error || 'Bot kontrolü başlatılamadı.');
+        const nonce = await solveReservationProof(challengeData.challenge);
+        const honeypot = info.querySelector('input[name="website"]')?.value || '';
+        const reserveResponse = await fetch(endpoint, {
+          method: 'POST',
+          headers: {...apiHeaders, 'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            challenge: challengeData.challenge, nonce, website: honeypot,
+            p_region_id: regionId, p_region_name: regionName,
+            p_x0: selection.x0, p_y0: selection.y0,
+            p_x1: selection.x1, p_y1: selection.y1
+          })
+        });
+        const result = await reserveResponse.json();
+        if (!reserveResponse.ok) throw new Error(result.error || 'Bilinmeyen hata');
+        const reservationId = String(result.reservation_id);
+        clearSelection();
+        info.innerHTML = '<h2>Alan 15 dakika için ayrıldı</h2><p>Bu işlem ödeme veya satış tamamlandığı anlamına gelmez.</p><p>Rezervasyon kodu:</p><span class="code">' + escapeHtml(reservationId) + '</span>';
+        status.textContent = 'Bot kontrolü geçti. Rezervasyon oluşturuldu; ödeme henüz alınmadı.';
+      } catch (error) {
+        status.textContent = 'Rezervasyon yapılamadı: ' + (error.message || 'Lütfen tekrar dene.');
+        btn.disabled = false;
+        btn.textContent = '15 dk alanı ayır';
+      }
     }
     if (action === 'copy') {
       const code = info.dataset.code || '';
@@ -353,6 +516,79 @@
       }
     }
   });
+
+  // ---- Ülke içi idari sınırlar (geoBoundaries gbOpen ADM1) ----
+  async function loadAdminRegions(country){
+    const requestId=++adminRequest,props=country||{};
+    const iso3=[props.ADM0_A3,props.ISO_A3_EH,props.ISO_A3,props.SOV_A3].find(v=>v&&/^[A-Z]{3}$/.test(v)&&v!=='-99');
+    if(!iso3){status.textContent='Bu ülke için idari bölge kodu bulunamadı.';return;}
+    status.textContent='İl ve bölgeler yükleniyor...';
+    try{
+      const mr=await fetch(`https://www.geoboundaries.org/api/current/gbOpen/${iso3}/ADM1/`);
+      if(!mr.ok)throw new Error(mr.status===404?'Bu ülke için birinci seviye idari sınır verisi bulunamadı.':'Bölge bilgisi alınamadı.');
+      const meta=await mr.json(),gr=await fetch(meta.simplifiedGeometryGeoJSON||meta.gjDownloadURL);
+      if(!gr.ok)throw new Error('Bölge haritası indirilemedi.');
+      const geo=await gr.json(); if(requestId!==adminRequest||!activeCountry)return;
+      if(adminLayer)map.removeLayer(adminLayer);
+      adminLayer=L.geoJSON(geo,{pane:'adminRegions',bubblingMouseEvents:false,
+        style:{color:'#f8fafc',weight:1.1,opacity:.9,fillColor:'#38bdf8',fillOpacity:.10},
+        onEachFeature:(feature,layer)=>{
+          const p=feature.properties||{},name=p.shapeName||p.NAME_1||p.name||p.NAME||'İsimsiz bölge',id=p.shapeID||p.shapeISO||`${iso3}-ADM1-${name}`;
+          layer.bindTooltip(escapeHtml(name),{sticky:true,className:'ctip'});
+          layer.on('mouseover',()=>layer.setStyle({fillOpacity:.28,weight:2,color:'#fff'}));
+          layer.on('mouseout',()=>adminLayer&&adminLayer.resetStyle(layer));
+          layer.on('click',e=>{
+            if(e.originalEvent)L.DomEvent.stopPropagation(e.originalEvent);
+            activeRegion={id:String(id),name:String(name),feature,bounds:layer.getBounds(),level:1}; parentRegion=activeRegion; clearSelection();
+            map.fitBounds(activeRegion.bounds,{padding:[30,30],maxZoom:9}); drawRegionGrid();
+            status.textContent=name+' alt bölgeleri aranıyor...';
+            info.innerHTML='<h2>'+escapeHtml(name)+'</h2><p>Alt idari birimler yükleniyor. Bu sırada üst bölge içinde piksel seçebilirsin.</p><button class="secondary" data-action="regions-back">İl / bölge listesine dön</button>';
+            loadAdminSubregions(country,activeRegion);
+          });
+        }
+      }).addTo(map);
+      adminLayer.bringToFront(); grid.bringToFront();
+      status.textContent='İdari bölgeler yüklendi. Kendi piksel alanına girmek için bir bölgeye dokun.';
+    }catch(err){if(requestId===adminRequest)status.textContent=err.message||'İdari bölgeler yüklenemedi.';}
+  }
+
+  // ---- Seçili ADM1 bölgesinin alt idari birimleri (ADM2) ----
+  async function loadAdminSubregions(country,parent){
+    const requestId=++childAdminRequest, props=country||{};
+    const iso3=[props.ADM0_A3,props.ISO_A3_EH,props.ISO_A3,props.SOV_A3].find(v=>v&&/^[A-Z]{3}$/.test(v)&&v!=='-99');
+    if(!iso3||!parent)return;
+    status.textContent='İlçe ve alt bölgeler yükleniyor...';
+    try{
+      const mr=await fetch('https://www.geoboundaries.org/api/current/gbOpen/'+iso3+'/ADM2/');
+      if(!mr.ok)throw new Error(mr.status===404?'Bu ülke için ADM2 verisi bulunamadı.':'Alt bölge bilgisi alınamadı.');
+      const meta=await mr.json(), gr=await fetch(meta.simplifiedGeometryGeoJSON||meta.gjDownloadURL);
+      if(!gr.ok)throw new Error('Alt bölge haritası indirilemedi.');
+      const geo=await gr.json();
+      if(requestId!==childAdminRequest||!activeRegion||activeRegion.id!==parent.id)return;
+      const children=(geo.features||[]).filter(feature=>{const p=feature.properties||{};return p.ADM1_ID!=null&&String(p.ADM1_ID)===String(parent.id);});
+      if(!children.length){status.textContent='Bu bölgede ADM2 verisi bulunamadı; üst bölge içinde piksel seçebilirsin.';return;}
+      if(childAdminLayer)map.removeLayer(childAdminLayer);
+      childAdminLayer=L.geoJSON({type:'FeatureCollection',features:children},{pane:'adminRegions',bubblingMouseEvents:false,
+        style:{color:'#fde68a',weight:1.2,opacity:.95,fillColor:'#f59e0b',fillOpacity:.14},
+        onEachFeature:(feature,layer)=>{
+          const p=feature.properties||{}, name=p.shapeName||p.NAME_2||p.name||p.NAME||'İsimsiz alt bölge', id=p.shapeID||p.shapeISO||parent.id+'-ADM2-'+name;
+          layer.bindTooltip(escapeHtml(name),{sticky:true,className:'ctip'});
+          layer.on('mouseover',()=>layer.setStyle({fillOpacity:.32,weight:2,color:'#fff'}));
+          layer.on('mouseout',()=>childAdminLayer&&childAdminLayer.resetStyle(layer));
+          layer.on('click',e=>{
+            if(e.originalEvent)L.DomEvent.stopPropagation(e.originalEvent);
+            activeRegion={id:String(id),name:String(name),feature,bounds:layer.getBounds(),level:2,parentId:parent.id};clearSelection();
+            map.fitBounds(activeRegion.bounds,{padding:[30,30],maxZoom:11}); drawRegionGrid();
+            status.textContent=name+' seçildi. Alt bölgeye özel piksel alanı etkin.';
+            info.innerHTML='<h2>'+escapeHtml(name)+'</h2><p>'+escapeHtml(parent.name)+' içindeki bağımsız alt bölge.</p><p>Bu alanın seçimleri diğer bölgelerden ayrıdır.</p><span class="code">'+escapeHtml(String(id))+'</span><button class="secondary" data-action="districts-back">Üst bölgeye dön</button>';
+          });
+        }
+      }).addTo(map);
+      childAdminLayer.bringToFront();
+      status.textContent=children.length+' alt bölge yüklendi. Bir alt bölgeye dokun.';
+      info.innerHTML='<h2>'+escapeHtml(parent.name)+'</h2><p>'+children.length+' alt idari birim bulundu.</p><p>Bir alt bölgeye dokun veya üst bölge içinde piksel seç.</p><button class="secondary" data-action="regions-back">İl / bölge listesine dön</button>';
+    }catch(err){if(requestId===childAdminRequest)status.textContent=(err.message||'Alt bölgeler yüklenemedi.')+' Üst bölge içinde piksel seçimi kullanılabilir.';}
+  }
 
   // ---- Ülke verisini yükle ----
   const GEO_URLS = [
@@ -383,7 +619,11 @@
       onEachFeature: (f, layer) => {
         const p = f.properties || {};
         layer.bindTooltip(escapeHtml(p.NAME_TR || p.NAME || ''), {sticky: true, direction: 'top', className: 'ctip'});
-        layer.on('click', () => showCountry(p));
+        layer.on('click', () => {
+          showCountry(p); activeCountry=p; activeCountryBounds=layer.getBounds(); const countryName=p.NAME_TR||p.NAME||p.ADMIN||'Ülke'; const countryCode=[p.ADM0_A3,p.ISO_A3_EH,p.ISO_A3,p.SOV_A3].find(v=>v&&/^[A-Z]{3}$/.test(v)&&v!=='-99')||String(countryName).toUpperCase().replace(/[^A-Z0-9]+/g,'-'); countryRegion={id:'COUNTRY:'+countryCode,name:countryName,feature:f,bounds:layer.getBounds(),level:0}; activeRegion=countryRegion; parentRegion=null; clearSelection();
+          if(adminLayer){map.removeLayer(adminLayer);adminLayer=null;}
+          map.fitBounds(layer.getBounds(),{padding:[28,28],maxZoom:6}); drawRegionGrid(); info.innerHTML='<h2>'+escapeHtml(countryName)+'</h2><p>Ülkenin tamamı küçük ve eşit piksellere bölündü. İstersen doğrudan piksel seçebilir veya il/bölgeye girebilirsin.</p>'; loadAdminRegions(p);
+        });
         layer.on('mouseover', () => layer.setStyle({fillOpacity: Math.min(1, fillOp + .12), weight: 1.4, opacity: .9}));
         layer.on('mouseout', () => countries.resetStyle(layer));
       }
@@ -396,6 +636,7 @@
   });
 
   map.on('zoomend', applyZoomStyle);
+  countryBox.addEventListener('click',e=>{if(e.target.closest('[data-action="country-back"]')){activeCountry=null;activeRegion=null;countryRegion=null;parentRegion=null;if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;}regionGrid.clearLayers();if(adminLayer){map.removeLayer(adminLayer);adminLayer=null;}clearSelection();map.setView([25,10],2);renderCountryDefault();status.textContent='Dünya görünümüne dönüldü.';}});
   applyZoomStyle();
 
   // ---- Arama ----
