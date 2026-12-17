@@ -265,7 +265,7 @@
     if (gridFrame) return;
     gridFrame = requestAnimationFrame(() => {
       gridFrame = 0;
-      if (activeRegion) drawRegionGrid();
+      if (activeRegion) { grid.clearLayers(); drawRegionGrid(); }
       else { regionGrid.clearLayers(); drawWorldGrid(); }
     });
   }
