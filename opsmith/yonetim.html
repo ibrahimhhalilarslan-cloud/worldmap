@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Opsmith — Yönetim</title>
+<style>
+  :root{
+    --bg:#05070d;--panel:rgba(146,170,255,.045);--line:rgba(140,170,255,.14);
+    --line-soft:rgba(140,170,255,.09);--line-strong:rgba(160,190,255,.26);
+    --text:#e9eefb;--muted:#8e9bb8;--cyan:#2bd9f0;--violet:#7b6bff;--bad:#ff6b6b;--ok:#3ddc97;
+    --grad:linear-gradient(118deg,#2bd9f0 0%,#5aa6ff 45%,#8b6cff 100%);
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);line-height:1.6;-webkit-font-smoothing:antialiased}
+  .bgfx{position:fixed;inset:0;z-index:-2;pointer-events:none;
+    background:radial-gradient(120% 80% at 50% -10%,#0c1424 0%,#05070d 58%)}
+  a{color:var(--cyan)}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+  header{border-bottom:1px solid var(--line-soft);background:rgba(5,7,13,.8);position:sticky;top:0;z-index:20;backdrop-filter:blur(12px)}
+  .bar{display:flex;align-items:center;gap:14px;height:62px;max-width:1080px;margin:0 auto;padding:0 20px}
+  .logo{display:flex;align-items:center;gap:9px;font-weight:650;font-size:17px;letter-spacing:-.02em;text-decoration:none;color:var(--text)}
+  .logo svg{width:22px;height:22px}
+  .tagy{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--violet);
+    border:1px solid rgba(123,107,255,.35);background:rgba(123,107,255,.1);padding:3px 9px;border-radius:999px}
+  .right{margin-left:auto;display:flex;align-items:center;gap:12px;font-size:13.5px;color:var(--muted)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 17px;border-radius:10px;
+    border:1px solid var(--line-strong);background:rgba(255,255,255,.02);color:var(--text);font:inherit;font-size:14.5px;
+    font-weight:600;cursor:pointer;transition:.16s}
+  .btn:hover{border-color:rgba(43,217,240,.45);background:rgba(43,217,240,.07)}
+  .btn.primary{background:var(--grad);border-color:transparent;color:#03121a;font-weight:700}
+  .btn.sm{padding:7px 12px;font-size:13px;border-radius:9px}
+  .btn[disabled]{opacity:.5;cursor:not-allowed}
+  h1{font-size:26px;letter-spacing:-.03em;margin:0 0 6px}
+  .sub{color:var(--muted);margin:0 0 24px;font-size:15px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px;margin-bottom:18px}
+  label{display:block;font-size:13.5px;font-weight:600;margin-bottom:7px}
+  input,select,textarea{width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--line);
+    background:rgba(4,7,14,.72);color:var(--text);font:inherit;font-size:14.5px}
+  input:focus,select:focus{outline:none;border-color:rgba(43,217,240,.6)}
+  .field{margin-bottom:16px}
+  .err{color:var(--bad);font-size:13.5px;margin:10px 0 0;min-height:18px}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 18px}
+  .tab{padding:9px 15px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.02);
+    color:var(--muted);font:inherit;font-size:14px;cursor:pointer}
+  .tab[aria-selected="true"]{background:rgba(43,217,240,.1);border-color:rgba(43,217,240,.45);color:var(--text)}
+  .stat{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:22px}
+  @media(max-width:720px){.stat{grid-template-columns:1fr 1fr}}
+  .stat div{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+  .stat b{display:block;font-size:24px;letter-spacing:-.02em}
+  .stat span{font-size:12.5px;color:var(--muted)}
+  .item{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:12px}
+  .item h3{margin:0 0 4px;font-size:16.5px;letter-spacing:-.02em}
+  .meta{font-family:var(--mono);font-size:11.5px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin-bottom:10px}
+  .body{font-size:14.6px;color:#c9d2e6;white-space:pre-wrap;margin:0 0 12px}
+  .tools{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+  .tools select{width:auto;min-width:190px;padding:8px 11px;font-size:13.5px}
+  .pill{font-size:12px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+  .pill.ok{color:var(--ok);border-color:rgba(61,220,151,.35);background:rgba(61,220,151,.08)}
+  .pill.warn{color:#ffb15c;border-color:rgba(255,177,92,.3);background:rgba(255,177,92,.08)}
+  .empty{color:var(--muted);font-size:14.5px;padding:18px 0}
+  .chat{border-left:2px solid rgba(140,170,255,.2);padding-left:14px;margin:0 0 6px}
+  .chat .q{font-size:14.3px;margin:0 0 4px}
+  .chat .a{font-size:14.3px;color:var(--muted);margin:0 0 10px;white-space:pre-wrap}
+  .hidden{display:none}
+  footer{padding:30px 0 50px;color:var(--muted);font-size:13px;text-align:center}
+</style>
+</head>
+<body>
+<div class="bgfx"></div>
+
+<header>
+  <div class="bar">
+    <a class="logo" href="index.html">
+      <svg viewBox="0 0 28 28" fill="none"><defs><linearGradient id="lg" x1="0" y1="0" x2="28" y2="28">
+        <stop offset="0" stop-color="#2bd9f0"/><stop offset="1" stop-color="#8b6cff"/></linearGradient></defs>
+        <path d="M14 3.2 23.6 8.6v10.8L14 24.8 4.4 19.4V8.6z" stroke="url(#lg)" stroke-width="1.6" stroke-linejoin="round"/>
+        <circle cx="14" cy="14" r="3.1" fill="url(#lg)"/></svg>
+      Opsmith
+    </a>
+    <span class="tagy">Yönetim</span>
+    <div class="right">
+      <span id="who"></span>
+      <button class="btn sm hidden" id="cikis" type="button">Çıkış</button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap" style="padding-top:40px">
+
+  <div id="scr-login">
+    <h1>Yönetim girişi</h1>
+    <p class="sub">Yalnızca yönetici olarak tanımlı e-posta adresi girebilir. Parola yok; adresine tek kullanımlık bir bağlantı gönderilir.</p>
+    <div class="card" style="max-width:420px">
+      <div class="field">
+        <label for="g-mail">E-posta</label>
+        <input id="g-mail" type="email" autocomplete="username" placeholder="ad@ornek.com">
+      </div>
+      <button class="btn primary" id="g-btn" type="button" style="width:100%">Giriş bağlantısı gönder</button>
+      <p class="err" id="g-err"></p>
+      <p style="font-size:13.5px;color:var(--muted);margin:14px 0 0">
+        Bağlantıya tıklayınca bu sayfaya dönersin ve panel açılır.
+      </p>
+    </div>
+  </div>
+
+  <div id="scr-panel" class="hidden">
+    <h1>Panel</h1>
+    <p class="sub" id="panel-sub">Yükleniyor…</p>
+
+    <div class="stat">
+      <div><b id="s-talep">0</b><span>Talep</span></div>
+      <div><b id="s-dev">0</b><span>Geliştirici</span></div>
+      <div><b id="s-sirket">0</b><span>Şirket</span></div>
+      <div><b id="s-soru">0</b><span>Asistan sorusu</span></div>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab" data-t="talepler" aria-selected="true">Talepler</button>
+      <button class="tab" data-t="gelistiriciler" aria-selected="false">Geliştiriciler</button>
+      <button class="tab" data-t="sirketler" aria-selected="false">Şirketler</button>
+      <button class="tab" data-t="oneriler" aria-selected="false">Çözüm önerileri</button>
+      <button class="tab" data-t="asistan" aria-selected="false">Asistan konuşmaları</button>
+    </div>
+
+    <div id="v-talepler"></div>
+    <div id="v-gelistiriciler" class="hidden"></div>
+    <div id="v-sirketler" class="hidden"></div>
+    <div id="v-oneriler" class="hidden"></div>
+    <div id="v-asistan" class="hidden"></div>
+
+    <button class="btn" id="yenile" type="button" style="margin-top:12px">Yenile</button>
+  </div>
+</div>
+
+<footer>Opsmith · yönetim ekranı</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+(function(){
+  "use strict";
+  var URL_ = "https://qmcosxcukvgorjyvhhvu.supabase.co";
+  var KEY  = "sb_publishable_xRK4ZvmPwhm2c1jeaGmaxA_3KikKSuF";
+  var sb = (window.supabase && window.supabase.createClient) ? window.supabase.createClient(URL_, KEY) : null;
+
+  function $(id){ return document.getElementById(id); }
+  function esc(x){ return (x === null || x === undefined) ? "" : String(x); }
+  function tarih(x){
+    try { return new Date(x).toLocaleString("tr-TR", { dateStyle:"short", timeStyle:"short" }); }
+    catch(e){ return esc(x); }
+  }
+
+  var D = { problems:[], devs:[], companies:[], profiles:[], proposals:[], invites:[], chats:[] };
+
+  /* ---- giriş ---- */
+  $("g-btn").addEventListener("click", function(){
+    var btn = this;
+    var mail = $("g-mail").value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)){ $("g-err").textContent = "Geçerli bir e-posta yaz."; return; }
+    if (!sb){ $("g-err").textContent = "Sunucuya ulaşılamıyor."; return; }
+    btn.disabled = true; btn.textContent = "Gönderiliyor…";
+    sb.auth.signInWithOtp({ email: mail, options: { emailRedirectTo: window.location.href, shouldCreateUser: true } })
+      .then(function(res){
+        btn.disabled = false; btn.textContent = "Giriş bağlantısı gönder";
+        if (res.error){
+          $("g-err").textContent = res.error.message.indexOf("rate") > -1
+            ? "Çok sık denendi, birkaç dakika sonra tekrar dene." : res.error.message;
+          return;
+        }
+        $("g-err").style.color = "#3ddc97";
+        $("g-err").textContent = "Bağlantıyı " + mail + " adresine gönderdik. Gelen bağlantıya tıkla.";
+      }, function(){
+        btn.disabled = false; btn.textContent = "Giriş bağlantısı gönder";
+        $("g-err").textContent = "Sunucuya ulaşılamadı.";
+      });
+  });
+
+  $("cikis").addEventListener("click", function(){
+    sb.auth.signOut().then(function(){ location.reload(); });
+  });
+  $("yenile").addEventListener("click", veriYukle);
+
+  function yetkiKontrol(){
+    sb.rpc("is_admin").then(function(res){
+      if (res.error || res.data !== true){
+        $("g-err").textContent = "Bu hesap yönetici değil.";
+        sb.auth.signOut();
+        return;
+      }
+      sb.auth.getUser().then(function(u){
+        var mail = u && u.data && u.data.user ? u.data.user.email : "";
+        $("who").textContent = mail;
+        $("cikis").classList.remove("hidden");
+        $("scr-login").classList.add("hidden");
+        $("scr-panel").classList.remove("hidden");
+        veriYukle();
+      });
+    });
+  }
+
+  /* ---- veri ---- */
+  function veriYukle(){
+    $("panel-sub").textContent = "Yükleniyor…";
+    Promise.all([
+      sb.from("problems").select("*").order("created_at", { ascending:false }),
+      sb.from("developer_profiles").select("*"),
+      sb.from("company_profiles").select("*"),
+      sb.from("profiles").select("*"),
+      sb.from("proposals").select("*").order("created_at", { ascending:false }),
+      sb.from("problem_invites").select("*"),
+      sb.from("assistant_messages").select("*").order("created_at", { ascending:true }).limit(400)
+    ]).then(function(r){
+      D.problems = r[0].data || []; D.devs = r[1].data || []; D.companies = r[2].data || [];
+      D.profiles = r[3].data || []; D.proposals = r[4].data || []; D.invites = r[5].data || [];
+      D.chats = r[6].data || [];
+      $("s-talep").textContent = D.problems.length;
+      $("s-dev").textContent = D.devs.length;
+      $("s-sirket").textContent = D.companies.length;
+      $("s-soru").textContent = D.chats.filter(function(m){ return m.role === "user"; }).length;
+      $("panel-sub").textContent = "Son güncelleme " + tarih(new Date());
+      ciz();
+    });
+  }
+
+  function firma(id){
+    for (var i = 0; i < D.companies.length; i++) if (D.companies[i].profile_id === id) return D.companies[i];
+    return null;
+  }
+  function devAd(id){
+    for (var i = 0; i < D.profiles.length; i++) if (D.profiles[i].id === id) return D.profiles[i].full_name || id.slice(0,8);
+    return id ? id.slice(0,8) : "?";
+  }
+
+  function el(html){
+    var d = document.createElement("div");
+    d.innerHTML = html;
+    return d.firstElementChild;
+  }
+
+  function ciz(){
+    /* talepler */
+    var vt = $("v-talepler"); vt.innerHTML = "";
+    if (!D.problems.length) vt.innerHTML = '<p class="empty">Henüz talep yok.</p>';
+    D.problems.forEach(function(p){
+      var f = firma(p.company_id);
+      var kart = el('<div class="item"></div>');
+      var h = document.createElement("h3"); h.textContent = p.title || "Talep";
+      var m = document.createElement("div"); m.className = "meta";
+      m.textContent = (p.sector || "-") + " · " + (f ? f.company_name : "firma profili yok") + " · " + tarih(p.created_at) + " · " + p.status;
+      var b = document.createElement("p"); b.className = "body"; b.textContent = p.description || "";
+      kart.appendChild(h); kart.appendChild(m); kart.appendChild(b);
+
+      var tools = document.createElement("div"); tools.className = "tools";
+      var sel = document.createElement("select");
+      sel.innerHTML = '<option value="">Geliştirici seç…</option>';
+      D.devs.forEach(function(dv){
+        var o = document.createElement("option");
+        o.value = dv.profile_id;
+        o.textContent = devAd(dv.profile_id) + (dv.title ? " — " + dv.title : "");
+        sel.appendChild(o);
+      });
+      var btn = document.createElement("button");
+      btn.className = "btn sm primary"; btn.type = "button"; btn.textContent = "Davet gönder";
+      btn.addEventListener("click", function(){
+        if (!sel.value) return;
+        btn.disabled = true; btn.textContent = "Gönderiliyor…";
+        sb.from("problem_invites").insert({ problem_id: p.id, developer_id: sel.value }).then(function(res){
+          btn.disabled = false;
+          btn.textContent = res.error ? "Hata" : "Davet gönderildi";
+          if (!res.error) veriYukle();
+        });
+      });
+      tools.appendChild(sel); tools.appendChild(btn);
+
+      var davetliler = D.invites.filter(function(i){ return i.problem_id === p.id; });
+      if (davetliler.length){
+        var sp = document.createElement("span"); sp.className = "pill ok";
+        sp.textContent = davetliler.length + " davetli";
+        tools.appendChild(sp);
+      }
+      kart.appendChild(tools);
+      vt.appendChild(kart);
+    });
+
+    /* geliştiriciler */
+    var vd = $("v-gelistiriciler"); vd.innerHTML = "";
+    if (!D.devs.length) vd.innerHTML = '<p class="empty">Henüz geliştirici kaydı yok.</p>';
+    D.devs.forEach(function(dv){
+      var kart = el('<div class="item"></div>');
+      var h = document.createElement("h3"); h.textContent = devAd(dv.profile_id);
+      var m = document.createElement("div"); m.className = "meta";
+      m.textContent = (dv.title || "-") + " · " + (dv.experience_band || "-") + " · " + ((dv.tools || []).join(", ") || "araç yok");
+      var b = document.createElement("p"); b.className = "body"; b.textContent = dv.past_work || "";
+      kart.appendChild(h); kart.appendChild(m); kart.appendChild(b);
+      if (dv.portfolio_url){
+        var a = document.createElement("a");
+        a.textContent = dv.portfolio_url;
+        a.href = /^https:\/\//.test(dv.portfolio_url) ? dv.portfolio_url : "#";
+        a.target = "_blank"; a.rel = "noopener";
+        a.style.fontSize = "13.5px";
+        kart.appendChild(a);
+      }
+      vd.appendChild(kart);
+    });
+
+    /* şirketler */
+    var vs = $("v-sirketler"); vs.innerHTML = "";
+    if (!D.companies.length) vs.innerHTML = '<p class="empty">Henüz şirket kaydı yok.</p>';
+    D.companies.forEach(function(c){
+      var kart = el('<div class="item"></div>');
+      var h = document.createElement("h3"); h.textContent = c.company_name;
+      var m = document.createElement("div"); m.className = "meta";
+      m.textContent = (c.sector || "-") + " · " + (c.staff_band || "-") + " · bütçe: " + (c.ad_budget_band || "-");
+      kart.appendChild(h); kart.appendChild(m);
+      vs.appendChild(kart);
+    });
+
+    /* öneriler */
+    var vo = $("v-oneriler"); vo.innerHTML = "";
+    if (!D.proposals.length) vo.innerHTML = '<p class="empty">Henüz çözüm önerisi yok.</p>';
+    D.proposals.forEach(function(pr){
+      var kart = el('<div class="item"></div>');
+      var h = document.createElement("h3"); h.textContent = devAd(pr.developer_id) + " önerisi";
+      var m = document.createElement("div"); m.className = "meta";
+      m.textContent = tarih(pr.created_at) + " · durum: " + pr.status;
+      var b = document.createElement("p"); b.className = "body"; b.textContent = pr.summary || "";
+      kart.appendChild(h); kart.appendChild(m); kart.appendChild(b);
+
+      var tools = document.createElement("div"); tools.className = "tools";
+      ["incelemede","sunuldu","onaylandi","elendi"].forEach(function(durum){
+        var btn = document.createElement("button");
+        btn.className = "btn sm"; btn.type = "button"; btn.textContent = durum;
+        btn.addEventListener("click", function(){
+          btn.disabled = true;
+          sb.from("proposals").update({ status: durum }).eq("id", pr.id).then(function(){ veriYukle(); });
+        });
+        tools.appendChild(btn);
+      });
+      kart.appendChild(tools);
+      vo.appendChild(kart);
+    });
+
+    /* asistan */
+    var va = $("v-asistan"); va.innerHTML = "";
+    if (!D.chats.length) va.innerHTML = '<p class="empty">Henüz asistana soru sorulmamış.</p>';
+    var gruplar = {};
+    D.chats.forEach(function(m){
+      if (!gruplar[m.session_id]) gruplar[m.session_id] = [];
+      gruplar[m.session_id].push(m);
+    });
+    Object.keys(gruplar).reverse().forEach(function(sid){
+      var liste = gruplar[sid];
+      var kart = el('<div class="item"></div>');
+      var m0 = document.createElement("div"); m0.className = "meta";
+      m0.textContent = tarih(liste[0].created_at) + " · " + (liste[0].page || "-") + " · " + liste.length + " mesaj";
+      kart.appendChild(m0);
+      var kutu = document.createElement("div"); kutu.className = "chat";
+      liste.forEach(function(msg){
+        var p = document.createElement("p");
+        p.className = msg.role === "user" ? "q" : "a";
+        p.textContent = (msg.role === "user" ? "Soru: " : "Yanıt: ") + msg.content;
+        kutu.appendChild(p);
+      });
+      kart.appendChild(kutu);
+      va.appendChild(kart);
+    });
+  }
+
+  /* sekmeler */
+  var tabs = document.querySelectorAll(".tab");
+  for (var i = 0; i < tabs.length; i++){
+    tabs[i].addEventListener("click", function(){
+      for (var k = 0; k < tabs.length; k++) tabs[k].setAttribute("aria-selected", "false");
+      this.setAttribute("aria-selected", "true");
+      var hangi = this.getAttribute("data-t");
+      ["talepler","gelistiriciler","sirketler","oneriler","asistan"].forEach(function(n){
+        $("v-" + n).classList.toggle("hidden", n !== hangi);
+      });
+    });
+  }
+
+  /* açılışta oturum varsa */
+  if (sb){
+    sb.auth.getSession().then(function(res){
+      if (res && res.data && res.data.session) yetkiKontrol();
+    });
+    sb.auth.onAuthStateChange(function(olay, oturum){
+      if (olay === "SIGNED_IN" && oturum) yetkiKontrol();
+    });
+  } else {
+    $("g-err").textContent = "Sunucuya ulaşılamıyor.";
+  }
+})();
+</script>
+</body>
+</html>

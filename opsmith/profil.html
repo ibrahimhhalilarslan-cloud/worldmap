@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Opsmith — Giriş ve profil</title>
+<meta name="description" content="Gmail adresinle giriş yap, şirket ya da geliştirici profilini oluştur.">
+<style>
+  :root{
+    --bg:#05070d;--panel:rgba(146,170,255,.045);--line:rgba(140,170,255,.14);
+    --line-soft:rgba(140,170,255,.09);--line-strong:rgba(160,190,255,.26);
+    --text:#e9eefb;--muted:#8e9bb8;--cyan:#2bd9f0;--violet:#7b6bff;--bad:#ff6b6b;--ok:#3ddc97;
+    --grad:linear-gradient(118deg,#2bd9f0 0%,#5aa6ff 45%,#8b6cff 100%);
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);line-height:1.62;-webkit-font-smoothing:antialiased}
+  a{color:inherit}
+  .bgfx{position:fixed;inset:0;z-index:-2;pointer-events:none;overflow:hidden;
+    background:radial-gradient(120% 80% at 50% -10%,#0c1424 0%,#05070d 58%)}
+  .bgfx .grid{position:absolute;inset:-6%;
+    background-image:linear-gradient(rgba(130,165,255,.055) 1px,transparent 1px),linear-gradient(90deg,rgba(130,165,255,.055) 1px,transparent 1px);
+    background-size:72px 72px;
+    -webkit-mask-image:radial-gradient(75% 58% at 50% 10%,#000 0%,rgba(0,0,0,.35) 58%,transparent 88%);
+    mask-image:radial-gradient(75% 58% at 50% 10%,#000 0%,rgba(0,0,0,.35) 58%,transparent 88%)}
+  .bgfx .aur{position:absolute;border-radius:50%;filter:blur(10px)}
+  .bgfx .aur.a{left:50%;top:-300px;transform:translateX(-50%);width:1180px;height:640px;
+    background:radial-gradient(50% 50% at 50% 50%,rgba(43,217,240,.15),transparent 70%)}
+  .bgfx .aur.b{right:-260px;top:46%;width:780px;height:560px;
+    background:radial-gradient(50% 50% at 50% 50%,rgba(123,107,255,.13),transparent 70%)}
+
+  .wrap{max-width:720px;margin:0 auto;padding:0 22px}
+  header{position:sticky;top:0;z-index:50;background:rgba(5,7,13,.72);backdrop-filter:blur(14px);
+    -webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line-soft)}
+  .bar{display:flex;align-items:center;justify-content:space-between;height:66px;max-width:1060px;margin:0 auto;padding:0 22px}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:650;letter-spacing:-.025em;font-size:18.5px;text-decoration:none}
+  .logo svg{width:24px;height:24px}
+  .back{font-size:14px;color:var(--muted);text-decoration:none}
+
+  .head{padding:54px 0 20px}
+  h1{font-size:clamp(27px,4.6vw,37px);line-height:1.12;letter-spacing:-.035em;margin:0 0 12px;font-weight:700}
+  h1 .g{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .lede{color:var(--muted);margin:0;font-size:16px;max-width:56ch}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:30px;
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);margin:26px 0 60px}
+  .card h2{font-size:20px;letter-spacing:-.025em;margin:0 0 7px}
+  .csub{color:var(--muted);font-size:14.5px;margin:0 0 24px}
+
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;padding:13px 20px;border-radius:11px;
+    border:1px solid var(--line-strong);background:rgba(255,255,255,.02);color:var(--text);font:inherit;font-size:15px;
+    font-weight:600;text-decoration:none;cursor:pointer;transition:.18s;width:100%}
+  .btn:hover{border-color:rgba(43,217,240,.45);background:rgba(43,217,240,.07)}
+  .btn.primary{background:var(--grad);border-color:transparent;color:#03121a;font-weight:700;
+    box-shadow:0 10px 34px -14px rgba(43,217,240,.75)}
+  .btn.primary[disabled]{opacity:.5;cursor:not-allowed;box-shadow:none}
+  .btn.auto{width:auto}
+  .btn svg{width:18px;height:18px;flex:none}
+  .stack{display:grid;gap:11px}
+  .row{display:flex;gap:11px;flex-wrap:wrap;margin-top:22px}
+
+  .roles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:22px}
+  @media(max-width:600px){.roles{grid-template-columns:1fr}}
+  .role{border:1px solid var(--line);background:rgba(255,255,255,.02);border-radius:15px;padding:20px;cursor:pointer;
+    text-align:left;color:var(--text);font:inherit;transition:.18s}
+  .role:hover{border-color:rgba(43,217,240,.4)}
+  .role[aria-pressed="true"]{border-color:rgba(43,217,240,.6);background:rgba(43,217,240,.08)}
+  .role b{display:block;font-size:16.5px;margin-bottom:5px;letter-spacing:-.02em}
+  .role span{color:var(--muted);font-size:13.8px}
+
+  .field{margin-bottom:18px}
+  label{display:block;font-size:14px;font-weight:600;margin-bottom:8px}
+  .hint{font-size:13px;color:var(--muted);font-weight:400;margin-left:6px}
+  input,textarea,select{width:100%;padding:13px 15px;border-radius:11px;border:1px solid var(--line);
+    background:rgba(4,7,14,.72);color:var(--text);font:inherit;font-size:15px;transition:.16s}
+  input::placeholder,textarea::placeholder{color:#5d6882}
+  input:focus,textarea:focus,select:focus{outline:none;border-color:rgba(43,217,240,.6);box-shadow:0 0 0 3px rgba(43,217,240,.14)}
+  textarea{min-height:100px;resize:vertical}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:15px}
+  @media(max-width:600px){.two{grid-template-columns:1fr}}
+
+  .msg{font-size:13.8px;margin-top:12px;min-height:19px}
+  .msg.bad{color:var(--bad)}
+  .msg.good{color:var(--ok)}
+  .box{display:flex;gap:12px;align-items:flex-start;padding:16px 18px;border-radius:13px;font-size:14px;color:var(--muted);margin-bottom:22px}
+  .box b{color:var(--text)}
+  .box.ok{border:1px solid rgba(61,220,151,.3);background:rgba(61,220,151,.08)}
+  .box.info{border:1px solid rgba(43,217,240,.26);background:rgba(43,217,240,.06)}
+  .chips{display:flex;flex-wrap:wrap;gap:9px}
+  .chip{padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.02);
+    color:var(--muted);font:inherit;font-size:14px;cursor:pointer}
+  .chip[aria-pressed="true"]{background:rgba(43,217,240,.1);border-color:rgba(43,217,240,.45);color:var(--text)}
+  .hidden{display:none}
+  footer{border-top:1px solid var(--line-soft);padding:28px 0 48px;color:var(--muted);font-size:13.3px;text-align:center}
+</style>
+</head>
+<body>
+
+<div class="bgfx" aria-hidden="true"><div class="grid"></div><div class="aur a"></div><div class="aur b"></div></div>
+
+<header>
+  <div class="bar">
+    <a class="logo" href="index.html">
+      <svg viewBox="0 0 28 28" fill="none" aria-hidden="true">
+        <defs><linearGradient id="lg" x1="0" y1="0" x2="28" y2="28">
+          <stop offset="0" stop-color="#2bd9f0"/><stop offset="1" stop-color="#8b6cff"/></linearGradient></defs>
+        <path d="M14 3.2 23.6 8.6v10.8L14 24.8 4.4 19.4V8.6z" stroke="url(#lg)" stroke-width="1.6" stroke-linejoin="round"/>
+        <circle cx="14" cy="14" r="3.1" fill="url(#lg)"/>
+        <path d="M14 10.9V6.4M14 17.1v4.5M16.9 12.4l3.9-2.2M7.2 17.8l3.9-2.2M16.9 15.6l3.9 2.2M7.2 10.2l3.9 2.2" stroke="url(#lg)" stroke-width="1.3" stroke-linecap="round"/></svg>
+      Opsmith
+    </a>
+    <a class="back" href="index.html">← Ana sayfa</a>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="head">
+    <h1>Gmail'inle <span class="g">tek tıkla gir.</span></h1>
+    <p class="lede">Parola yok. Adresini yaz, gelen bağlantıya tıkla, içeri gir. Şirket ve geliştirici hesapları ayrıdır; kimse diğerinin hesabını göremez.</p>
+  </div>
+
+  <!-- 1: giriş -->
+  <div class="card" id="scr-giris">
+    <h2>Giriş bağlantısı gönderelim</h2>
+    <p class="csub">Hesabın yoksa ilk girişte otomatik olarak açılır.</p>
+    <div class="field">
+      <label for="mail">Gmail veya e-posta adresin</label>
+      <input id="mail" type="email" inputmode="email" autocomplete="email" placeholder="ad@gmail.com">
+    </div>
+    <button class="btn primary" id="gonder" type="button">Giriş bağlantısı gönder</button>
+    <p class="msg" id="m-giris"></p>
+  </div>
+
+  <!-- 2: posta bekleniyor -->
+  <div class="card hidden" id="scr-posta">
+    <div class="box info">
+      <div><b>Bağlantıyı gönderdik.</b> <span id="posta-adres"></span> kutusunu aç ve içindeki bağlantıya tıkla. Bu sayfaya geri döndüğünde girişin tamam olacak.</div>
+    </div>
+    <p class="csub">Gelmediyse spam klasörüne bak. Birkaç dakika içinde gelmezse tekrar deneyebilirsin.</p>
+    <div class="row">
+      <button class="btn auto" type="button" id="tekrar">Tekrar gönder</button>
+      <button class="btn auto" type="button" id="adres-degis">Adresi değiştir</button>
+    </div>
+    <p class="msg" id="m-posta"></p>
+  </div>
+
+  <!-- 3: rol -->
+  <div class="card hidden" id="scr-rol">
+    <div class="box ok"><div><b>Giriş yapıldı.</b> <span id="rol-adres"></span></div></div>
+    <h2>Hangisisin?</h2>
+    <p class="csub">Profil alanları seçimine göre değişir.</p>
+    <div class="roles">
+      <button class="role" type="button" data-role="sirket" aria-pressed="false">
+        <b>Şirket hesabı</b><span>Problemimi yazacağım, çözüm arıyorum.</span>
+      </button>
+      <button class="role" type="button" data-role="dev" aria-pressed="false">
+        <b>Geliştirici hesabı</b><span>Otonom sistem kuruyorum, iş almak istiyorum.</span>
+      </button>
+    </div>
+    <button class="btn primary" id="rol-ileri" type="button" disabled>Devam et</button>
+    <p class="msg" id="m-rol"></p>
+  </div>
+
+  <!-- 4: profil -->
+  <div class="card hidden" id="scr-profil">
+    <h2 id="p-title">Profilin</h2>
+    <p class="csub" id="p-sub">Bu bilgiler eşleştirmede kullanılır.</p>
+    <div class="box info"><div id="p-gizlilik"><b>Kimliğin gizli kalır.</b></div></div>
+
+    <div id="f-sirket" class="hidden">
+      <div class="two">
+        <div class="field"><label for="c-firma">Firma adı <span class="hint">yayımlanmaz</span></label><input id="c-firma"></div>
+        <div class="field"><label for="c-sektor">Sektör</label><input id="c-sektor" placeholder="Diş kliniği"></div>
+      </div>
+      <div class="two">
+        <div class="field"><label for="c-sehir">Şehir</label><input id="c-sehir"></div>
+        <div class="field"><label for="c-boyut">Çalışan sayısı</label>
+          <select id="c-boyut"><option>1-5</option><option>6-20</option><option>21-50</option><option>50+</option></select></div>
+      </div>
+      <div class="field"><label for="c-site">Web sitesi <span class="hint">isteğe bağlı</span></label><input id="c-site" placeholder="https://"></div>
+      <div class="field"><label for="c-problem">En çok hangi noktada müşteri kaybediyorsun?</label>
+        <textarea id="c-problem" placeholder="Akşam 20.00 - sabah 09.00 arası gelen mesajlara dönemiyoruz."></textarea></div>
+      <div class="two">
+        <div class="field"><label for="c-butce">Aylık reklam/pazarlama bütçen</label>
+          <select id="c-butce"><option>Reklam vermiyorum</option><option>0 - 25.000 TL</option><option>25.000 - 75.000 TL</option><option>75.000 - 200.000 TL</option><option>200.000 TL üzeri</option></select></div>
+        <div class="field"><label for="c-yetkili">Yetkili ad soyad</label><input id="c-yetkili" autocomplete="name"></div>
+      </div>
+    </div>
+
+    <div id="f-dev" class="hidden">
+      <div class="two">
+        <div class="field"><label for="d-ad">Ad soyad</label><input id="d-ad" autocomplete="name"></div>
+        <div class="field"><label for="d-unvan">Kendini nasıl tanımlıyorsun?</label><input id="d-unvan" placeholder="Otomasyon geliştirici"></div>
+      </div>
+      <div class="field">
+        <label>Hangi araçlarla kuruyorsun? <span class="hint">birden çok seçebilirsin</span></label>
+        <div class="chips" id="tools">
+          <button class="chip" type="button" aria-pressed="false">n8n</button>
+          <button class="chip" type="button" aria-pressed="false">Make</button>
+          <button class="chip" type="button" aria-pressed="false">Zapier</button>
+          <button class="chip" type="button" aria-pressed="false">Python / Node</button>
+          <button class="chip" type="button" aria-pressed="false">Sesli ajan</button>
+          <button class="chip" type="button" aria-pressed="false">WhatsApp API</button>
+          <button class="chip" type="button" aria-pressed="false">CRM entegrasyonu</button>
+          <button class="chip" type="button" aria-pressed="false">RAG / veri</button>
+        </div>
+      </div>
+      <div class="two">
+        <div class="field"><label for="d-yil">Kaç yıldır bu işi yapıyorsun?</label>
+          <select id="d-yil"><option>1 yıldan az</option><option>1-2 yıl</option><option>3-5 yıl</option><option>5 yıldan fazla</option></select></div>
+        <div class="field"><label for="d-sehir">Şehir / çalışma şekli</label><input id="d-sehir" placeholder="İstanbul · uzaktan"></div>
+      </div>
+      <div class="field"><label for="d-is">Kurduğun bir sistemi anlat <span class="hint">ne yapıyordu, ne kazandırdı</span></label>
+        <textarea id="d-is" placeholder="Güzellik merkezi için Instagram DM'lerini randevuya çeviren sistem; aylık 40 randevu."></textarea></div>
+      <div class="two">
+        <div class="field"><label for="d-link">Portföy / GitHub / video <span class="hint">isteğe bağlı</span></label><input id="d-link" placeholder="https://"></div>
+        <div class="field"><label for="d-sektor">Uzman olduğun sektörler</label><input id="d-sektor" placeholder="Sağlık, güzellik, emlak"></div>
+      </div>
+    </div>
+
+    <button class="btn primary" id="p-kaydet" type="button">Profili kaydet</button>
+    <p class="msg" id="m-profil"></p>
+  </div>
+
+  <!-- 5: bitti -->
+  <div class="card hidden" id="scr-bitti">
+    <div class="box ok"><div><b>Her şey hazır.</b> Profilin kaydedildi.</div></div>
+    <h2 id="b-title">Sırada ne var?</h2>
+    <p class="csub" id="b-sub">Talebini inceleyip sana uygun geliştiriciyi birebir biz bulacağız. Gelişmeleri e-postandan haber vereceğiz.</p>
+    <div class="row">
+      <a class="btn auto" href="index.html">Ana sayfaya dön</a>
+      <button class="btn auto" type="button" id="cikis">Çıkış yap</button>
+    </div>
+  </div>
+</div>
+
+<footer>Opsmith · Girişte parola kullanılmaz; her seferinde e-postana tek kullanımlık bir bağlantı gönderilir.</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="giris.js"></script>
+<script src="asistan.js"></script>
+</body>
+</html>
