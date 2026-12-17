@@ -1,27 +1,25 @@
--- WorldMap: align the database with the 1,000,000 x 1,000,000 site grid,
--- stop exposing payment details, and add the tools needed to mark sales.
+-- WorldMap: keep the repo in sync with the live database (1,000,000 x 1,000,000
+-- grid), close a privacy gap, clean up old reservations and add sale tools.
 --
--- Run this once in the Supabase SQL Editor (or with `supabase db push`).
--- It does not rescale or delete any existing rows.
+-- Safe to run more than once. It does not rescale or delete any sold rows.
 
 -- 1) Grid size ---------------------------------------------------------------
--- The site sends coordinates in 0..1,000,000, but the previous migration capped
--- them at 100,000, so most reservations were rejected.
+-- The live database was already expanded to 1,000,000. These statements record
+-- that state in the repo. bigint avoids 32-bit overflow (1,000,000 * 1,000,000).
 alter table public.pixel_blocks drop constraint if exists pixel_blocks_valid_bounds;
 alter table public.pixel_blocks drop constraint if exists pixel_blocks_max_area;
 
 alter table public.pixel_blocks
   add constraint pixel_blocks_valid_bounds
   check (x0 >= 0 and y0 >= 0 and x1 <= 1000000 and y1 <= 1000000 and x1 > x0 and y1 > y0),
-  -- bigint: 1,000,000 * 1,000,000 overflows a 32-bit integer.
   add constraint pixel_blocks_max_area
-  check (((x1 - x0)::bigint * (y1 - y0)::bigint) <= 100000000);
+  check (((x1 - x0)::bigint * (y1 - y0)::bigint) <= 1000000000000);
 
 -- 2) Reservations ------------------------------------------------------------
--- Same rules as before (max 10,000 pixels per public reservation), with the new
--- bounds and bigint maths. Reservations that expired more than 24 hours ago are
--- removed here, so the table does not grow forever. The 24-hour delay leaves
--- time to match a late payment with mark_pixel_block_sold().
+-- Same rules as before (max 10,000 pixels per public reservation). New: expired
+-- reservations older than 24 hours are removed here, so the table does not grow
+-- forever. The 24-hour delay leaves time to match a late payment with
+-- mark_pixel_block_sold().
 create or replace function public.reserve_pixel_block(
   p_region_id text, p_region_name text,
   p_x0 integer, p_y0 integer, p_x1 integer, p_y1 integer
@@ -78,9 +76,11 @@ grant execute on function public.reserve_pixel_block(text, text, integer, intege
   to service_role;
 
 -- 3) Privacy -----------------------------------------------------------------
--- The "public can view sold blocks" policy exposed every column of sold rows,
--- including payment_reference. Visitors may only read what the map displays.
-revoke select on public.pixel_blocks from anon, authenticated;
+-- Visitors could read every column of sold rows, including payment_reference,
+-- and held needless UPDATE, DELETE and TRUNCATE rights on the table. Close all
+-- of it and allow only the columns the map displays (the policy still limits
+-- rows to sold blocks).
+revoke all on public.pixel_blocks from anon, authenticated;
 grant select (id, region_id, region_name, x0, y0, x1, y1, status, owner_name, website_url, logo_url)
   on public.pixel_blocks to anon, authenticated;
 
@@ -108,10 +108,10 @@ begin
   if p_payment_reference is null or length(trim(p_payment_reference)) = 0 or length(p_payment_reference) > 200 then
     raise exception 'Payment reference is required (max 200 characters)';
   end if;
-  if p_website_url is not null and p_website_url !~* '^https://[^[:space:]]{1,500}$' then
+  if p_website_url is not null and (p_website_url !~* '^https://[^[:space:]]+$' or length(p_website_url) > 500) then
     raise exception 'Website must be an https link';
   end if;
-  if p_logo_url is not null and p_logo_url !~* '^https://[^[:space:]]{1,500}$' then
+  if p_logo_url is not null and (p_logo_url !~* '^https://[^[:space:]]+$' or length(p_logo_url) > 500) then
     raise exception 'Logo must be an https link';
   end if;
 
@@ -157,10 +157,10 @@ begin
   if p_payment_reference is null or length(trim(p_payment_reference)) = 0 or length(p_payment_reference) > 200 then
     raise exception 'Payment reference is required (max 200 characters)';
   end if;
-  if p_website_url is not null and p_website_url !~* '^https://[^[:space:]]{1,500}$' then
+  if p_website_url is not null and (p_website_url !~* '^https://[^[:space:]]+$' or length(p_website_url) > 500) then
     raise exception 'Website must be an https link';
   end if;
-  if p_logo_url is not null and p_logo_url !~* '^https://[^[:space:]]{1,500}$' then
+  if p_logo_url is not null and (p_logo_url !~* '^https://[^[:space:]]+$' or length(p_logo_url) > 500) then
     raise exception 'Logo must be an https link';
   end if;
 
