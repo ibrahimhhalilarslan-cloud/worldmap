@@ -148,7 +148,7 @@
   const pyToLat = y => yToLat(180 - y * UNIT);
   function pixelBounds(x0, y0, x1, y1) { return [[pyToLat(y1), pxToLng(x0)], [pyToLat(y0), pxToLng(x1)]]; }
   // Her idari bölge kendi yerel 1000×1000 piksel koordinat alanına sahiptir.
-  let activeCountry = null, activeCountryBounds = null, activeRegion = null, adminLayer = null, childAdminLayer = null, adminRequest = 0, childAdminRequest = 0, parentRegion = null;
+  let activeCountry = null, activeCountryBounds = null, countryRegion = null, activeRegion = null, adminLayer = null, childAdminLayer = null, adminRequest = 0, childAdminRequest = 0, parentRegion = null;
   function pointInRing(point, ring) {
     let inside=false;
     for(let i=0,j=ring.length-1;i<ring.length;j=i++){
@@ -468,7 +468,7 @@
     if (!btn || btn.disabled) return;
     const action = btn.dataset.action;
     if (action === 'districts-back') { activeRegion=parentRegion; clearSelection(); if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;} if(parentRegion) map.fitBounds(parentRegion.bounds,{padding:[28,28],maxZoom:9}); drawRegionGrid(); info.innerHTML='<h2>'+escapeHtml(parentRegion ? parentRegion.name : 'Bölge')+'</h2><p>Üst bölgeye dönüldü.</p><button class="secondary" data-action="regions-back">İl / bölge listesine dön</button>'; status.textContent='Üst bölge görünümü.'; }
-    if (action === 'regions-back') { activeRegion=null; parentRegion=null; clearSelection(); if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;} regionGrid.clearLayers(); if(activeCountryBounds) map.fitBounds(activeCountryBounds,{padding:[28,28],maxZoom:6}); info.innerHTML='<h2>İl / bölge seç</h2><p>Bir bölgeye dokunarak kendine ait piksel alanına gir.</p>'; status.textContent='Ülkenin idari bölgeleri gösteriliyor.'; }
+    if (action === 'regions-back') { activeRegion=countryRegion; parentRegion=null; clearSelection(); if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;} if(activeCountryBounds) map.fitBounds(activeCountryBounds,{padding:[28,28],maxZoom:6}); drawRegionGrid(); info.innerHTML='<h2>'+escapeHtml(countryRegion ? countryRegion.name : 'Ülke')+'</h2><p>Ülke sınırları içinde küçük piksellerden alan seçebilirsin.</p>'; status.textContent='Ülke içi piksel ızgarası etkin.'; }
     if (action === 'clear') { clearSelection(); status.textContent = ''; }
     if (action === 'reserve') {
       if (!db || !selection) return;
@@ -620,9 +620,9 @@
         const p = f.properties || {};
         layer.bindTooltip(escapeHtml(p.NAME_TR || p.NAME || ''), {sticky: true, direction: 'top', className: 'ctip'});
         layer.on('click', () => {
-          showCountry(p); activeCountry=p; activeCountryBounds=layer.getBounds(); activeRegion=null; clearSelection();
+          showCountry(p); activeCountry=p; activeCountryBounds=layer.getBounds(); const countryName=p.NAME_TR||p.NAME||p.ADMIN||'Ülke'; const countryCode=[p.ADM0_A3,p.ISO_A3_EH,p.ISO_A3,p.SOV_A3].find(v=>v&&/^[A-Z]{3}$/.test(v)&&v!=='-99')||String(countryName).toUpperCase().replace(/[^A-Z0-9]+/g,'-'); countryRegion={id:'COUNTRY:'+countryCode,name:countryName,feature:f,bounds:layer.getBounds(),level:0}; activeRegion=countryRegion; parentRegion=null; clearSelection();
           if(adminLayer){map.removeLayer(adminLayer);adminLayer=null;}
-          map.fitBounds(layer.getBounds(),{padding:[28,28],maxZoom:6}); loadAdminRegions(p);
+          map.fitBounds(layer.getBounds(),{padding:[28,28],maxZoom:6}); drawRegionGrid(); info.innerHTML='<h2>'+escapeHtml(countryName)+'</h2><p>Ülkenin tamamı küçük ve eşit piksellere bölündü. İstersen doğrudan piksel seçebilir veya il/bölgeye girebilirsin.</p>'; loadAdminRegions(p);
         });
         layer.on('mouseover', () => layer.setStyle({fillOpacity: Math.min(1, fillOp + .12), weight: 1.4, opacity: .9}));
         layer.on('mouseout', () => countries.resetStyle(layer));
@@ -636,7 +636,7 @@
   });
 
   map.on('zoomend', applyZoomStyle);
-  countryBox.addEventListener('click',e=>{if(e.target.closest('[data-action="country-back"]')){activeCountry=null;activeRegion=null;parentRegion=null;if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;}regionGrid.clearLayers();if(adminLayer){map.removeLayer(adminLayer);adminLayer=null;}clearSelection();map.setView([25,10],2);renderCountryDefault();status.textContent='Dünya görünümüne dönüldü.';}});
+  countryBox.addEventListener('click',e=>{if(e.target.closest('[data-action="country-back"]')){activeCountry=null;activeRegion=null;countryRegion=null;parentRegion=null;if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;}regionGrid.clearLayers();if(adminLayer){map.removeLayer(adminLayer);adminLayer=null;}clearSelection();map.setView([25,10],2);renderCountryDefault();status.textContent='Dünya görünümüne dönüldü.';}});
   applyZoomStyle();
 
   // ---- Arama ----
