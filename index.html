@@ -614,12 +614,15 @@
       const geo=await gr.json();
       if(requestId!==childAdminRequest||!activeRegion||activeRegion.id!==parent.id)return;
       const parentProps=parent.feature&&parent.feature.properties||{};
-      const parentIds=[parent.id,parentProps.shapeID,parentProps.shapeISO,parentProps.shapeGroup,parentProps.shapeName,parent.name].filter(v=>v!=null).map(v=>String(v).trim().toLowerCase());
+      const parentIds=[parent.id,parentProps.shapeID,parentProps.shapeISO,parentProps.shapeName,parent.name].filter(v=>v!=null).map(v=>String(v).trim().toLowerCase());
       const children=(geo.features||[]).filter(feature=>{
         const p=feature.properties||{};
+        // TÜM ülkelerde ortak ADM2 eşleştirmesi: ülke kodu olan shapeGroup
+        // üst bölge kimliği değildir; karşılaştırmaya katılırsa o ülkenin tüm
+        // ilçeleri her seçilen ile bağlanabilir. Yalnızca ADM1 bağlantı alanlarını kullan.
         // geoBoundaries sürümleri/ülkeleri üst bölge bağlantısını farklı
         // alanlarda verebildiğinden ID ve ad alanlarını birlikte dene.
-        const refs=[p.ADM1_ID,p.ADM1, p.ADM1_ISO, p.ADM1_CODE, p.ADM1_NAME, p.shapeGroup].filter(v=>v!=null).map(v=>String(v).trim().toLowerCase());
+        const refs=[p.ADM1_ID,p.ADM1,p.ADM1_ISO,p.ADM1_CODE,p.ADM1_PCODE,p.ADM1_NAME,p.ADM1_REF].filter(v=>v!=null).map(v=>String(v).trim().toLowerCase());
         if(refs.some(v=>parentIds.includes(v)))return true;
         // Bazı ADM2 dosyalarında ADM1_ID bulunmaz; bu durumda alt bölgenin
         // geometrisinden bir iç noktanın seçili üst bölge içinde olup olmadığını dene.
