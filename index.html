@@ -181,10 +181,13 @@
     const top=latToY(b.getNorth()),bottom=latToY(b.getSouth());
     return [[yToLat(top-(top-bottom)*y1/GRID),west],[yToLat(top-(top-bottom)*y0/GRID),east]];
   }
-  function selectionFitsRegion(r){
+  function selectionFitsRegion(r,tapPoint){
     if(!activeRegion)return true;
     const cells=((r.x1-r.x0)/SNAP)*((r.y1-r.y0)/SNAP);
     if(cells>10000)return false;
+    // Kıyı ve dar bölgelerde hücrenin merkezi sınırın hemen dışında kalabilir.
+    // Kullanıcının dokunduğu nokta bölgenin içindeyse tek hücre seçimine izin ver.
+    if(cells===1&&tapPoint&&pointInGeometry(tapPoint,activeRegion.feature.geometry))return true;
     for(let x=r.x0;x<r.x1;x+=SNAP)for(let y=r.y0;y<r.y1;y+=SNAP){
       const b=activePixelBounds(x,y,x+SNAP,y+SNAP),center={lat:(b[0][0]+b[1][0])/2,lng:(b[0][1]+b[1][1])/2};
       if(!pointInGeometry(center,activeRegion.feature.geometry))return false;
@@ -467,14 +470,14 @@
     const cell = cellOf(p);
     if (!anchor || expanded) {
       const r = rectFromCells(cell, cell);
-      if(!selectionFitsRegion(r)){status.textContent='Seçim bölge sınırlarının dışına taşıyor veya çok büyük. Daha küçük bir alan seç.';return;}
+      if(!selectionFitsRegion(r,e.latlng)){status.textContent='Seçim bölge sınırlarının dışına taşıyor veya çok büyük. Daha küçük bir alan seç.';return;}
       if (overlapsSold(r)) { status.textContent = 'Bu alan satılmış.'; return; }
       anchor = cell; selection = r; expanded = false;
       map.removeLayer(previewRect);
       status.textContent = '';
     } else {
       const r = rectFromCells(anchor, cell);
-      if(!selectionFitsRegion(r)){status.textContent='Seçim bölge sınırlarının dışına taşıyor. Başka bir köşe dene.';return;}
+      if(!selectionFitsRegion(r,e.latlng)){status.textContent='Seçim bölge sınırlarının dışına taşıyor. Başka bir köşe dene.';return;}
       if (overlapsSold(r)) { status.textContent = 'Seçimde satılmış alan var. Başka bir köşe dene.'; return; }
       selection = r; expanded = true;
       map.removeLayer(previewRect);
