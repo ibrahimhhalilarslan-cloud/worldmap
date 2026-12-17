@@ -260,6 +260,16 @@
       <button class="secondary" data-action="country-back">Dünya haritasına dön</button>`;
   }
 
+  let gridFrame = 0;
+  function scheduleGridDraw() {
+    if (gridFrame) return;
+    gridFrame = requestAnimationFrame(() => {
+      gridFrame = 0;
+      if (activeRegion) drawRegionGrid();
+      else { regionGrid.clearLayers(); drawWorldGrid(); }
+    });
+  }
+
   function applyZoomStyle() {
     const z = map.getZoom();
     const showTiles = geoState === 'failed' || (geoState === 'ok' && z >= 3);
@@ -268,7 +278,7 @@
     tiles.setOpacity(geoState === 'ok' ? Math.min(1, Math.max(0, (z - 3.5) / 2.5)) : 1);
     fillOp = z <= 3 ? .48 : z === 4 ? .12 : z === 5 ? .025 : .008;
     if (countries) countries.setStyle(styleFn);
-    if(activeRegion){grid.clearLayers();drawRegionGrid();}else{regionGrid.clearLayers();drawWorldGrid();}
+    scheduleGridDraw();
   }
 
   // ---- Yakınlaştırmaya göre sıklaşan 1000000×1000000 ızgara ----
@@ -276,9 +286,11 @@
   const regionGrid = L.layerGroup().addTo(map);
   // Çizgi aralığını sabit 80 çizgiye kilitleme: yakınlaştırıldıkça
   // gerçek 1000000'lik hücrelere kadar in, ekranda aşırı çizgi üretme.
+  const gridRenderer = L.canvas({padding: 0.25});
+  const MAX_GRID_LINES_PER_AXIS = 120;
   function gridStep(span, screenSpan) {
     const cellsPerScreenPixel = span / Math.max(1, screenSpan);
-    return Math.max(1, Math.ceil(0.5 * cellsPerScreenPixel));
+    return Math.max(1, Math.ceil(Math.max(0.5 * cellsPerScreenPixel, span / MAX_GRID_LINES_PER_AXIS)));
   }
   function drawWorldGrid(){
     grid.clearLayers();
@@ -290,7 +302,7 @@
     const size=map.getSize(), sx=gridStep(x1-x0,size.x),sy=gridStep(y1-y0,size.y),lines=[];
     for(let x=Math.floor(x0/sx)*sx;x<=x1;x+=sx)lines.push([[pyToLat(y0),pxToLng(x)],[pyToLat(y1),pxToLng(x)]]);
     for(let y=Math.floor(y0/sy)*sy;y<=y1;y+=sy)lines.push([[pyToLat(y),pxToLng(x0)],[pyToLat(y),pxToLng(x1)]]);
-    if(lines.length)L.polyline(lines,{color:'#8ab8ff',weight:1,opacity:gridOpacity(map.getZoom()),interactive:false}).addTo(grid);
+    if(lines.length)L.polyline(lines,{renderer:gridRenderer,color:'#8ab8ff',weight:1,opacity:gridOpacity(map.getZoom()),interactive:false}).addTo(grid);
   }
   function drawRegionGrid(){
     regionGrid.clearLayers();
@@ -320,7 +332,7 @@
       }
     }
     axis(true,x0,x1,sx);axis(false,y0,y1,sy);
-    if(lines.length)L.polyline(lines,{pane:'regionGrid',color:'#8ab8ff',weight:1.1,opacity:.95,interactive:false}).addTo(regionGrid);
+    if(lines.length)L.polyline(lines,{renderer:gridRenderer,pane:'regionGrid',color:'#8ab8ff',weight:1.1,opacity:.95,interactive:false}).addTo(regionGrid);
     regionGrid.bringToFront();
   }
   const gridOpacity = z => z >= 8 ? .28 : z >= 6 ? .18 : z >= 4 ? .10 : .06;
@@ -640,7 +652,7 @@
   });
 
   map.on('zoomend', applyZoomStyle);
-  map.on('moveend', () => { if(activeRegion) drawRegionGrid(); else drawWorldGrid(); });
+  map.on('moveend', scheduleGridDraw);
   countryBox.addEventListener('click',e=>{if(e.target.closest('[data-action="country-back"]')){activeCountry=null;activeRegion=null;countryRegion=null;parentRegion=null;if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;}regionGrid.clearLayers();if(adminLayer){map.removeLayer(adminLayer);adminLayer=null;}clearSelection();map.setView([25,10],2);renderCountryDefault();status.textContent='Dünya görünümüne dönüldü.';}});
   applyZoomStyle();
 
