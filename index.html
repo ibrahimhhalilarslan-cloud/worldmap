@@ -294,6 +294,7 @@
   // Çizgi aralığını sabit 80 çizgiye kilitleme: yakınlaştırıldıkça
   // gerçek 1000000'lik hücrelere kadar in, ekranda aşırı çizgi üretme.
   const gridRenderer = L.canvas({padding: 0.25});
+  const regionGridRenderer = L.canvas({padding: 0.25, pane: 'regionGrid'});
   const MAX_GRID_LINES_PER_AXIS = 120;
   function gridStep(span, screenSpan) {
     const cellsPerScreenPixel = span / Math.max(1, screenSpan);
@@ -359,7 +360,7 @@
       }
     }
     axis(true,x0,x1,sx);axis(false,y0,y1,sy);
-    if(lines.length)L.polyline(lines,{renderer:gridRenderer,pane:'regionGrid',color:'#79a9d8',weight:.75,opacity:gridOpacity(map.getZoom()),interactive:false}).addTo(regionGrid);
+    if(lines.length)L.polyline(lines,{renderer:regionGridRenderer,pane:'regionGrid',color:'#22c7ff',weight:1.25,opacity:.9,interactive:false}).addTo(regionGrid);
     regionGrid.bringToFront();
   }
   const gridOpacity = z => z >= 18 ? .035 : z >= 15 ? .045 : z >= 12 ? .06 : z >= 8 ? .09 : z >= 6 ? .12 : z >= 4 ? .08 : .045;
