@@ -115,6 +115,7 @@
 </main>
 <footer>Ülke sınırları Natural Earth. İdari sınırlar geoBoundaries verilerinden yüklenir; ülkeye göre kaynak ve lisans koşulları değişebilir. Yakın görünüm haritası © OpenStreetMap katkıda bulunanları. Arama OpenStreetMap Nominatim ile sağlanır.</footer>
 <script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
 (() => {
@@ -132,7 +133,8 @@
   }
 
   // ---- Ayarlar (config.js) ----
-  const CFG = Object.assign({pixelPriceUsd: 1, currency: '$', paymentLink: '', contactEmail: '', snap: 10, sold: []}, window.WORLDMAP_CONFIG || {});
+  const CFG = Object.assign({pixelPriceUsd: 1, currency: '$', paymentLink: '', contactEmail: '', snap: 10, sold: [], supabaseUrl: '', supabasePublishableKey: ''}, window.WORLDMAP_CONFIG || {});
+  const db = window.supabase && CFG.supabaseUrl && CFG.supabasePublishableKey ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabasePublishableKey) : null;
   const GRID = 1000;
   const SNAP = (GRID % CFG.snap === 0) ? CFG.snap : 10;
   const CELLS = GRID / SNAP;
@@ -197,8 +199,9 @@
   }
 
   // ---- Satılan alanlar ----
-  const soldBlocks = (CFG.sold || []).filter(s => s && [s.x, s.y, s.w, s.h].every(Number.isFinite));
-  const soldPixels = soldBlocks.reduce((sum, s) => sum + s.w * s.h, 0);
+  let soldBlocks = (CFG.sold || []).filter(s => s && [s.x, s.y, s.w, s.h].every(Number.isFinite));
+  let soldPixels = soldBlocks.reduce((sum, s) => sum + s.w * s.h, 0);
+  let soldLoadToken = 0;
   const overlapsSold = r => soldBlocks.some(s => r.x0 < s.x + s.w && r.x1 > s.x && r.y0 < s.y + s.h && r.y1 > s.y);
   const soldAt = p => soldBlocks.find(s => p.px >= s.x && p.px < s.x + s.w && p.py >= s.y && p.py < s.y + s.h);
 
@@ -314,14 +317,41 @@
   }
   const gridOpacity = z => z >= 8 ? .28 : z >= 6 ? .18 : z >= 4 ? .10 : .06;
 
-  // ---- Satılan alanlar ----
+  // ---- Veritabanından satılmış alanlar ----
   const soldRects = [];
-  soldBlocks.forEach(s => {
-    const b = pixelBounds(s.x, s.y, s.x + s.w, s.y + s.h);
-    const logo = s.logo ? safeUrl(s.logo) : '';
-    if (logo) L.imageOverlay(logo, b, {pane: 'logos', interactive: false, alt: s.name || ''}).addTo(map);
-    soldRects.push(L.rectangle(b, {color: '#ffd166', weight: 2, opacity: .95, fillColor: '#ffd166', fillOpacity: logo ? 0 : .2, interactive: false}).addTo(map));
-  });
+  function drawSoldBlocks() {
+    soldRects.forEach(layer => map.removeLayer(layer));
+    soldRects.length = 0;
+    soldBlocks.forEach(s => {
+      const bounds = activePixelBounds(s.x, s.y, s.x + s.w, s.y + s.h);
+      const logo = s.logo ? safeUrl(s.logo) : '';
+      if (logo) L.imageOverlay(logo, bounds, {pane: 'logos', interactive: false, alt: s.name || ''}).addTo(map);
+      soldRects.push(L.rectangle(bounds, {color: '#ffd166', weight: 2, opacity: .95, fillColor: '#ffd166', fillOpacity: logo ? 0 : .2, interactive: false}).addTo(map));
+    });
+  }
+  async function refreshSoldBlocks() {
+    const token = ++soldLoadToken;
+    const regionId = activeRegion ? String(activeRegion.id) : 'WORLD';
+    let remote = [];
+    if (db) {
+      const result = await db.from('pixel_blocks').select('region_id,region_name,x0,y0,x1,y1,owner_name,website_url,logo_url').eq('region_id', regionId).eq('status', 'sold');
+      if (result.error) {
+        if (token === soldLoadToken) status.textContent = 'Satış kayıtları yüklenemedi: ' + result.error.message;
+        return;
+      }
+      remote = (result.data || []).map(row => ({x:row.x0,y:row.y0,w:row.x1-row.x0,h:row.y1-row.y0,name:row.owner_name||row.region_name||'Satılmış alan',url:row.website_url,logo:row.logo_url}));
+    }
+    if (token !== soldLoadToken) return;
+    const local = regionId === 'WORLD' ? (CFG.sold || []).filter(s => s && [s.x,s.y,s.w,s.h].every(Number.isFinite)) : [];
+    soldBlocks = [...local, ...remote];
+    soldPixels = soldBlocks.reduce((sum, s) => sum + s.w * s.h, 0);
+    document.getElementById('stats').textContent = `${fmt(soldPixels)} / ${fmt(TOTAL)} piksel satıldı · Birim fiyat: ${CFG.currency}${fmt(CFG.pixelPriceUsd)} / piksel`;
+    document.getElementById('bar').style.width = Math.max(soldPixels > 0 ? .5 : 0, soldPixels / TOTAL * 100) + '%';
+    drawSoldBlocks();
+  }
+  drawSoldBlocks();
+  refreshSoldBlocks();
+  if (!db) status.textContent = 'Veritabanı ayarları bulunamadı; çevrimdışı mod.';
 
   // ---- Seçim ----
   let anchor = null, selection = null, expanded = false, marker = null;
@@ -344,7 +374,7 @@
     const w = selection.x1 - selection.x0, h = selection.y1 - selection.y0, count = w * h;
     const price = count * CFG.pixelPriceUsd;
     const code = `${activeRegion ? activeRegion.id + '|' : 'WORLD|'}${selection.x0},${selection.y0},${w}x${h}`;
-    const canBuy = !!safeUrl(CFG.paymentLink);
+    const canReserve = !!db;
     const mail = CFG.contactEmail ? `<p>Sorular için: <span class="code" style="display:inline;padding:2px 6px">${escapeHtml(CFG.contactEmail)}</span></p>` : '';
     info.innerHTML = `
       <h2>Seçili alan</h2>
@@ -356,15 +386,16 @@
       </dl>
       <div class="price">${escapeHtml(CFG.currency)}${fmt(price)}</div>
       ${expanded ? '' : '<p>Daha büyük alan için karşı köşeye dokun.</p>'}
-      <p>Ödeme notuna bu kodu yaz:</p>
+      <p>Bu alanı satın alma öncesinde 15 dakika ayırtabilirsin. Rezervasyon satış anlamına gelmez.</p>
+      <p>Alan kodu:</p>
       <span class="code">${escapeHtml(code)}</span>
       <div class="btn-row">
-        <button data-action="buy" ${canBuy ? '' : 'disabled'}>${canBuy ? 'Satın al' : 'Satın alma yakında'}</button>
+        <button data-action="reserve" ${canReserve ? '' : 'disabled'}>${canReserve ? '15 dk alanı ayır' : 'Veritabanı bağlantısı yok'}</button>
         <button class="secondary" data-action="copy">Kodu kopyala</button>
         <button class="secondary" data-action="clear">Temizle</button>
       </div>
       ${activeRegion ? '<p>Bu seçim yalnızca seçili idari bölgenin yerel piksel alanına aittir.</p>' : ''}
-      <p style="margin-top:10px">Ödemeden sonra logonu ve linkini bize gönder, alanını haritaya işleriz.</p>
+      <p style="margin-top:10px">Ödeme altyapısı henüz bağlanmadı; rezervasyon için ödeme alınmaz.</p>
       ${mail}`;
     info.dataset.code = code;
   }
@@ -378,26 +409,26 @@
       ${url ? `<p><a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer nofollow sponsored">Siteyi ziyaret et</a></p>` : ''}`;
   }
   function clearSelection() {
-    anchor = null; selection = null; expanded = false; drawSelection(); renderDefault();
+    anchor = null; selection = null; expanded = false; drawSelection(); renderDefault(); refreshSoldBlocks();
   }
 
   map.on('click', e => {
     if(activeRegion && !pointInGeometry(e.latlng,activeRegion.feature.geometry)){status.textContent='Yalnızca seçili bölgenin sınırları içinden alan seçebilirsin.';return;}
     const p = pixelAt(e.latlng);
-    const sold = activeRegion ? null : soldAt(p);
+    const sold = soldAt(p);
     if (sold && !anchor) { renderOwner(sold); status.textContent = ''; return; }
     const cell = cellOf(p);
     if (!anchor || expanded) {
       const r = rectFromCells(cell, cell);
       if(!selectionFitsRegion(r)){status.textContent='Seçim bölge sınırlarının dışına taşıyor veya çok büyük. Daha küçük bir alan seç.';return;}
-      if (!activeRegion && overlapsSold(r)) { status.textContent = 'Bu alan satılmış.'; return; }
+      if (overlapsSold(r)) { status.textContent = 'Bu alan satılmış.'; return; }
       anchor = cell; selection = r; expanded = false;
       map.removeLayer(previewRect);
       status.textContent = '';
     } else {
       const r = rectFromCells(anchor, cell);
       if(!selectionFitsRegion(r)){status.textContent='Seçim bölge sınırlarının dışına taşıyor. Başka bir köşe dene.';return;}
-      if (!activeRegion && overlapsSold(r)) { status.textContent = 'Seçimde satılmış alan var. Başka bir köşe dene.'; return; }
+      if (overlapsSold(r)) { status.textContent = 'Seçimde satılmış alan var. Başka bir köşe dene.'; return; }
       selection = r; expanded = true;
       map.removeLayer(previewRect);
       status.textContent = '';
@@ -409,7 +440,7 @@
   map.on('mousemove', e => {
     if (!anchor || expanded) return;
     const r = rectFromCells(anchor, cellOf(pixelAt(e.latlng)));
-    if ((!activeRegion && overlapsSold(r)) || !selectionFitsRegion(r)) { map.removeLayer(previewRect); return; }
+    if (overlapsSold(r) || !selectionFitsRegion(r)) { map.removeLayer(previewRect); return; }
     previewRect.setBounds(activePixelBounds(r.x0, r.y0, r.x1, r.y1)).addTo(map);
     previewRect.bringToFront();
   });
@@ -422,9 +453,27 @@
     if (action === 'districts-back') { activeRegion=parentRegion; clearSelection(); if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;} if(parentRegion) map.fitBounds(parentRegion.bounds,{padding:[28,28],maxZoom:9}); drawRegionGrid(); info.innerHTML='<h2>'+escapeHtml(parentRegion ? parentRegion.name : 'Bölge')+'</h2><p>Üst bölgeye dönüldü.</p><button class="secondary" data-action="regions-back">İl / bölge listesine dön</button>'; status.textContent='Üst bölge görünümü.'; }
     if (action === 'regions-back') { activeRegion=null; parentRegion=null; clearSelection(); if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;} regionGrid.clearLayers(); if(activeCountryBounds) map.fitBounds(activeCountryBounds,{padding:[28,28],maxZoom:6}); info.innerHTML='<h2>İl / bölge seç</h2><p>Bir bölgeye dokunarak kendine ait piksel alanına gir.</p>'; status.textContent='Ülkenin idari bölgeleri gösteriliyor.'; }
     if (action === 'clear') { clearSelection(); status.textContent = ''; }
-    if (action === 'buy') {
-      const link = safeUrl(CFG.paymentLink);
-      if (link) window.open(link, '_blank', 'noopener');
+    if (action === 'reserve') {
+      if (!db || !selection) return;
+      btn.disabled = true;
+      btn.textContent = 'Ayırtılıyor...';
+      const regionId = activeRegion ? String(activeRegion.id) : 'WORLD';
+      const regionName = activeRegion ? activeRegion.name : 'Dünya';
+      const result = await db.rpc('reserve_pixel_block', {
+        p_region_id: regionId, p_region_name: regionName,
+        p_x0: selection.x0, p_y0: selection.y0,
+        p_x1: selection.x1, p_y1: selection.y1
+      });
+      if (result.error) {
+        status.textContent = 'Rezervasyon yapılamadı: ' + (result.error.message || 'Bilinmeyen hata');
+        btn.disabled = false;
+        btn.textContent = '15 dk alanı ayır';
+      } else {
+        const reservationId = String(result.data);
+        clearSelection();
+        info.innerHTML = '<h2>Alan 15 dakika için ayrıldı</h2><p>Bu işlem ödeme veya satış tamamlandığı anlamına gelmez.</p><p>Rezervasyon kodu:</p><span class="code">' + escapeHtml(reservationId) + '</span>';
+        status.textContent = 'Rezervasyon oluşturuldu. Ödeme henüz alınmadı.';
+      }
     }
     if (action === 'copy') {
       const code = info.dataset.code || '';
