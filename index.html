@@ -133,7 +133,7 @@
   }
 
   // ---- Ayarlar (config.js) ----
-  const CFG = Object.assign({pixelPriceUsd: 1, currency: '$', paymentLink: '', contactEmail: '', snap: 10, sold: [], supabaseUrl: '', supabasePublishableKey: ''}, window.WORLDMAP_CONFIG || {});
+  const CFG = Object.assign({pixelPriceUsd: 1, currency: '$', paymentLink: '', contactEmail: '', snap: 1, sold: [], supabaseUrl: '', supabasePublishableKey: ''}, window.WORLDMAP_CONFIG || {});
   const db = window.supabase && CFG.supabaseUrl && CFG.supabasePublishableKey ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabasePublishableKey) : null;
   const GRID = 1000;
   const SNAP = (GRID % CFG.snap === 0) ? CFG.snap : 10;
