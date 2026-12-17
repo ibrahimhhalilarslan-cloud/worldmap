@@ -85,7 +85,7 @@
     <section class="side-card top">
       <div>
         <h1>Dünyada yerini al.</h1>
-        <p class="sub">Dünya haritasını 100.000 × 100.000 küçük piksel hücresine böldük. Bir alan seç, logonu ve linkini yerleştir.</p>
+        <p class="sub">Dünya haritasını 1.000.000 × 1.000.000 küçük piksel hücresine böldük. Bir alan seç, logonu ve linkini yerleştir.</p>
         <div class="progress" aria-hidden="true"><i id="bar"></i></div>
         <p class="stats" id="stats"></p>
       </div>
@@ -135,7 +135,7 @@
   // ---- Ayarlar (config.js) ----
   const CFG = Object.assign({pixelPriceUsd: 1, currency: '$', paymentLink: '', contactEmail: '', snap: 1, sold: [], supabaseUrl: '', supabasePublishableKey: ''}, window.WORLDMAP_CONFIG || {});
   const db = window.supabase && CFG.supabaseUrl && CFG.supabasePublishableKey ? window.supabase.createClient(CFG.supabaseUrl, CFG.supabasePublishableKey) : null;
-  const GRID = 100000;
+  const GRID = 1000000;
   const SNAP = (GRID % CFG.snap === 0) ? CFG.snap : 10;
   const CELLS = GRID / SNAP;
   const UNIT = 360 / GRID;
@@ -147,7 +147,7 @@
   const pxToLng = x => -180 + x * UNIT;
   const pyToLat = y => yToLat(180 - y * UNIT);
   function pixelBounds(x0, y0, x1, y1) { return [[pyToLat(y1), pxToLng(x0)], [pyToLat(y0), pxToLng(x1)]]; }
-  // Her idari bölge kendi yerel 100000×100000 piksel koordinat alanına sahiptir.
+  // Her idari bölge kendi yerel 1000000×1000000 piksel koordinat alanına sahiptir.
   let activeCountry = null, activeCountryBounds = null, countryRegion = null, activeRegion = null, adminLayer = null, childAdminLayer = null, adminRequest = 0, childAdminRequest = 0, parentRegion = null;
   function pointInRing(point, ring) {
     let inside=false;
@@ -275,7 +275,7 @@
   const grid = L.layerGroup().addTo(map);
   const regionGrid = L.layerGroup().addTo(map);
   // Çizgi aralığını sabit 80 çizgiye kilitleme: yakınlaştırıldıkça
-  // gerçek 100000'lik hücrelere kadar in, ekranda aşırı çizgi üretme.
+  // gerçek 1000000'lik hücrelere kadar in, ekranda aşırı çizgi üretme.
   function gridStep(span, screenSpan) {
     const cellsPerScreenPixel = span / Math.max(1, screenSpan);
     return Math.max(1, Math.ceil(0.5 * cellsPerScreenPixel));
