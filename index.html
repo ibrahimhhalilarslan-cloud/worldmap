@@ -339,12 +339,15 @@
     const toLatLng=(x,y)=>L.latLng(pyToLat(y),pxToLng(x));
     const x0=Math.max(0,Math.floor((west+180)/UNIT)),x1=Math.min(GRID,Math.ceil((east+180)/UNIT));
     const y0=Math.max(0,Math.floor((180-latToY(north))/UNIT)),y1=Math.min(GRID,Math.ceil((180-latToY(south))/UNIT));
+    // Yalnızca ekranda görünen sınır parçalarını işle; tüm il/ilçe geometrisini
+    // her ızgara çizgisi için tekrar taramak mobilde gereksiz yük oluşturuyordu.
+    const visibleSegments=segments.filter(seg=>seg.maxX>=x0&&seg.minX<=x1&&seg.maxY>=y0&&seg.minY<=y1);
     const size=map.getSize(),sx=gridStep(x1-x0,size.x),sy=gridStep(y1-y0,size.y),lines=[];
     if(!sx||!sy)return;
     function axis(vertical,lo,hi,step){
       for(let pos=Math.floor(lo/step)*step;pos<=hi;pos+=step){
         const hits=[];
-        for(const seg of segments){
+        for(const seg of visibleSegments){
           if(vertical){
             if(pos<seg.minX||pos>=seg.maxX)continue;
             const t=(pos-seg.x1)/(seg.x2-seg.x1);
@@ -628,7 +631,9 @@
             // Bölge seçildikten sonra tıklanabilir ülke-bölge katmanını kaldır.
             // Aksi halde her harita dokunuşu aynı poligon click olayına gider ve piksel seçimi çalışmaz.
             if(adminLayer){map.removeLayer(adminLayer);adminLayer=null;}
-            map.fitBounds(activeRegion.bounds,{padding:[30,30],maxZoom:9}); drawRegionGrid();
+            map.fitBounds(activeRegion.bounds,{padding:[30,30],maxZoom:14,animate:false});
+            if(map.getZoom()<14)map.setZoom(14,{animate:false});
+            drawRegionGrid();
             status.textContent=name+' alt bölgeleri aranıyor...';
             info.innerHTML='<h2>'+escapeHtml(name)+'</h2><p>Alt idari birimler yükleniyor. Bu sırada üst bölge içinde piksel seçebilirsin.</p><button class="secondary" data-action="regions-back">İl / bölge listesine dön</button>';
             loadAdminSubregions(country,activeRegion);
@@ -693,7 +698,9 @@
             // Alt bölge seçimi tamamlandı; tıklanabilir ADM2 katmanını kaldır ki harita
             // dokunuşları yeniden piksel seçim olayına ulaşsın.
             if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;}
-            map.fitBounds(activeRegion.bounds,{padding:[30,30],maxZoom:11}); drawRegionGrid();
+            map.fitBounds(activeRegion.bounds,{padding:[30,30],maxZoom:16,animate:false});
+            if(map.getZoom()<16)map.setZoom(16,{animate:false});
+            drawRegionGrid();
             status.textContent=name+' seçildi. Alt bölgeye özel piksel alanı etkin.';
             info.innerHTML='<h2>'+escapeHtml(name)+'</h2><p>'+escapeHtml(parent.name)+' içindeki bağımsız alt bölge.</p><p>Bu alanın seçimleri diğer bölgelerden ayrıdır.</p><span class="code">'+escapeHtml(String(id))+'</span><button class="secondary" data-action="districts-back">Üst bölgeye dön</button>';
           });
@@ -759,7 +766,9 @@
   });
 
   function concealGridUntilNextTap() {
-    gridRevealed = false;
+    // Izgara ilk kez gösterildikten sonra pan/zoom sırasında gizlenmez.
+    // moveend/zoomend olayları aynı gerçek hücreleri yeniden çizer.
+    if (gridRevealed) return;
     grid.clearLayers();
     regionGrid.clearLayers();
   }
