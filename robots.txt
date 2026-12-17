@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://ibrahimhhalilarslan-cloud.github.io/worldmap/opsmith/sitemap.xml
