@@ -698,7 +698,12 @@
           // Ülke bir kez seçildikten sonra alttaki ülke poligonu il/ilçe/piksel
           // dokunuşlarını yeniden yakalayıp seçimi sıfırlamamalı.
           if (activeCountry) return;
-          showCountry(p); activeCountry=p; activeCountryBounds=layer.getBounds(); const countryName=p.NAME_TR||p.NAME||p.ADMIN||'Ülke'; const countryCode=[p.ADM0_A3,p.ISO_A3_EH,p.ISO_A3,p.SOV_A3].find(v=>v&&/^[A-Z]{3}$/.test(v)&&v!=='-99')||String(countryName).toUpperCase().replace(/[^A-Z0-9]+/g,'-'); countryRegion={id:'COUNTRY:'+countryCode,name:countryName,feature:f,bounds:layer.getBounds(),level:0}; activeRegion=countryRegion; parentRegion=null; clearSelection();
+          showCountry(p); activeCountry=p; activeCountryBounds=layer.getBounds();
+          // Ülke seçilince dünya ülke poligonlarını haritadan tamamen kaldır.
+          // Mobil Leaflet'te görünmez/alt katmandaki poligonlar tıklamayı yutabiliyor;
+          // piksel dokunuşlarının doğrudan harita olayına ulaşmasını garanti et.
+          if(countries&&map.hasLayer(countries))map.removeLayer(countries);
+          const countryName=p.NAME_TR||p.NAME||p.ADMIN||'Ülke'; const countryCode=[p.ADM0_A3,p.ISO_A3_EH,p.ISO_A3,p.SOV_A3].find(v=>v&&/^[A-Z]{3}$/.test(v)&&v!=='-99')||String(countryName).toUpperCase().replace(/[^A-Z0-9]+/g,'-'); countryRegion={id:'COUNTRY:'+countryCode,name:countryName,feature:f,bounds:layer.getBounds(),level:0}; activeRegion=countryRegion; parentRegion=null; clearSelection();
           if(adminLayer){map.removeLayer(adminLayer);adminLayer=null;}
           map.fitBounds(layer.getBounds(),{padding:[28,28],maxZoom:6}); drawRegionGrid(); info.innerHTML='<h2>'+escapeHtml(countryName)+'</h2><p>Ülkenin tamamı küçük ve eşit piksellere bölündü. İstersen doğrudan piksel seçebilir veya il/bölgeye girebilirsin.</p>'; loadAdminRegions(p);
         });
@@ -722,7 +727,7 @@
   map.on('zoomstart', concealGridUntilNextTap);
   map.on('zoomend', applyZoomStyle);
   map.on('moveend', scheduleGridDraw);
-  countryBox.addEventListener('click',e=>{if(e.target.closest('[data-action="country-back"]')){activeCountry=null;activeRegion=null;countryRegion=null;parentRegion=null;if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;}regionGrid.clearLayers();if(adminLayer){map.removeLayer(adminLayer);adminLayer=null;}clearSelection();map.setView([25,10],2);renderCountryDefault();status.textContent='Dünya görünümüne dönüldü.';}});
+  countryBox.addEventListener('click',e=>{if(e.target.closest('[data-action="country-back"]')){activeCountry=null;activeRegion=null;countryRegion=null;parentRegion=null;if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;}regionGrid.clearLayers();if(adminLayer){map.removeLayer(adminLayer);adminLayer=null;}clearSelection();if(countries&&!map.hasLayer(countries))countries.addTo(map);grid.bringToFront();soldRects.forEach(r=>r.bringToFront());map.setView([25,10],2);renderCountryDefault();status.textContent='Dünya görünümüne dönüldü.';}});
   applyZoomStyle();
 
   // ---- Arama ----
