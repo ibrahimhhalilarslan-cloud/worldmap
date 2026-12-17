@@ -530,14 +530,15 @@
       if(!gr.ok)throw new Error('Bölge haritası indirilemedi.');
       const geo=await gr.json(); if(requestId!==adminRequest||!activeCountry)return;
       if(adminLayer)map.removeLayer(adminLayer);
-      adminLayer=L.geoJSON(geo,{pane:'adminRegions',
+      adminLayer=L.geoJSON(geo,{pane:'adminRegions',bubblingMouseEvents:false,
         style:{color:'#f8fafc',weight:1.1,opacity:.9,fillColor:'#38bdf8',fillOpacity:.10},
         onEachFeature:(feature,layer)=>{
           const p=feature.properties||{},name=p.shapeName||p.NAME_1||p.name||p.NAME||'İsimsiz bölge',id=p.shapeID||p.shapeISO||`${iso3}-ADM1-${name}`;
           layer.bindTooltip(escapeHtml(name),{sticky:true,className:'ctip'});
           layer.on('mouseover',()=>layer.setStyle({fillOpacity:.28,weight:2,color:'#fff'}));
           layer.on('mouseout',()=>adminLayer&&adminLayer.resetStyle(layer));
-          layer.on('click',()=>{
+          layer.on('click',e=>{
+            if(e.originalEvent)L.DomEvent.stopPropagation(e.originalEvent);
             activeRegion={id:String(id),name:String(name),feature,bounds:layer.getBounds(),level:1}; parentRegion=activeRegion; clearSelection();
             map.fitBounds(activeRegion.bounds,{padding:[30,30],maxZoom:9}); drawRegionGrid();
             status.textContent=name+' alt bölgeleri aranıyor...';
@@ -567,14 +568,15 @@
       const children=(geo.features||[]).filter(feature=>{const p=feature.properties||{};return p.ADM1_ID!=null&&String(p.ADM1_ID)===String(parent.id);});
       if(!children.length){status.textContent='Bu bölgede ADM2 verisi bulunamadı; üst bölge içinde piksel seçebilirsin.';return;}
       if(childAdminLayer)map.removeLayer(childAdminLayer);
-      childAdminLayer=L.geoJSON({type:'FeatureCollection',features:children},{pane:'adminRegions',
+      childAdminLayer=L.geoJSON({type:'FeatureCollection',features:children},{pane:'adminRegions',bubblingMouseEvents:false,
         style:{color:'#fde68a',weight:1.2,opacity:.95,fillColor:'#f59e0b',fillOpacity:.14},
         onEachFeature:(feature,layer)=>{
           const p=feature.properties||{}, name=p.shapeName||p.NAME_2||p.name||p.NAME||'İsimsiz alt bölge', id=p.shapeID||p.shapeISO||parent.id+'-ADM2-'+name;
           layer.bindTooltip(escapeHtml(name),{sticky:true,className:'ctip'});
           layer.on('mouseover',()=>layer.setStyle({fillOpacity:.32,weight:2,color:'#fff'}));
           layer.on('mouseout',()=>childAdminLayer&&childAdminLayer.resetStyle(layer));
-          layer.on('click',()=>{
+          layer.on('click',e=>{
+            if(e.originalEvent)L.DomEvent.stopPropagation(e.originalEvent);
             activeRegion={id:String(id),name:String(name),feature,bounds:layer.getBounds(),level:2,parentId:parent.id};clearSelection();
             map.fitBounds(activeRegion.bounds,{padding:[30,30],maxZoom:11}); drawRegionGrid();
             status.textContent=name+' seçildi. Alt bölgeye özel piksel alanı etkin.';
