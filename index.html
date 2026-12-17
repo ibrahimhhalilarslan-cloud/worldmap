@@ -313,7 +313,9 @@
         }
       }
     }
-    if(lines.length)L.polyline(lines,{color:'#8ab8ff',weight:.8,opacity:.42,interactive:false}).addTo(regionGrid);
+    if(lines.length)L.polyline(lines,{color:'#8ab8ff',weight:1.15,opacity:.82,interactive:false}).addTo(regionGrid);
+    // Izgara, il/ilçe poligonlarının dolgu katmanının üstünde görünmeli.
+    regionGrid.bringToFront();
   }
   const gridOpacity = z => z >= 8 ? .28 : z >= 6 ? .18 : z >= 4 ? .10 : .06;
 
