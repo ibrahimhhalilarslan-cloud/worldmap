@@ -511,14 +511,7 @@
   }, {passive:true});
   mapContainer.addEventListener('pointercancel', () => { tapStart = null; }, {passive:true});
 
-  map.on('mousemove', e => {
-    if (!anchor || expanded) return;
-    const r = rectFromCells(anchor, cellOf(pixelAt(e.latlng)));
-    if (overlapsSold(r) || !selectionFitsRegion(r)) { map.removeLayer(previewRect); return; }
-    previewRect.setBounds(activePixelBounds(r.x0, r.y0, r.x1, r.y1)).addTo(map);
-    previewRect.bringToFront();
-  });
-  map.getContainer().addEventListener('mouseleave', () => map.removeLayer(previewRect));
+  // Tek piksel seçiminde imleç/touch hareketiyle alan önizlemesi gösterilmez.
 
   async function solveReservationProof(challenge) {
     for (let nonce = 0; nonce < 10000000; nonce++) {
