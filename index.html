@@ -669,7 +669,7 @@
       });
       if(!children.length){status.textContent='Bu bölgede ADM2 verisi bulunamadı; üst bölge içinde piksel seçebilirsin.';return;}
       if(childAdminLayer)map.removeLayer(childAdminLayer);
-      childAdminLayer=L.geoJSON({type:'FeatureCollection',features:children},{pane:'adminRegions',bubblingMouseEvents:false,
+      childAdminLayer=L.geoJSON({type:'FeatureCollection',features:children},{pane:'adminRegions',interactive:false,bubblingMouseEvents:false,
         style:{color:'#fde68a',weight:1.2,opacity:.95,fillColor:'#f59e0b',fillOpacity:.14},
         onEachFeature:(feature,layer)=>{
           const p=feature.properties||{}, name=p.shapeName||p.NAME_2||p.name||p.NAME||'İsimsiz alt bölge', id=p.shapeID||p.shapeISO||parent.id+'-ADM2-'+name;
