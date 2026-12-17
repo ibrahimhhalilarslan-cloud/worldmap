@@ -303,7 +303,7 @@
     const size=map.getSize(), sx=gridStep(x1-x0,size.x),sy=gridStep(y1-y0,size.y),lines=[];
     for(let x=Math.floor(x0/sx)*sx;x<=x1;x+=sx)lines.push([[pyToLat(y0),pxToLng(x)],[pyToLat(y1),pxToLng(x)]]);
     for(let y=Math.floor(y0/sy)*sy;y<=y1;y+=sy)lines.push([[pyToLat(y),pxToLng(x0)],[pyToLat(y),pxToLng(x1)]]);
-    if(lines.length)L.polyline(lines,{renderer:gridRenderer,color:'#8ab8ff',weight:1,opacity:gridOpacity(map.getZoom()),interactive:false}).addTo(grid);
+    if(lines.length)L.polyline(lines,{renderer:gridRenderer,color:'#79a9d8',weight:.75,opacity:gridOpacity(map.getZoom()),interactive:false}).addTo(grid);
   }
   const regionSegmentCache = new WeakMap();
   function getRegionSegments(geometry, toXY){
@@ -351,10 +351,10 @@
       }
     }
     axis(true,x0,x1,sx);axis(false,y0,y1,sy);
-    if(lines.length)L.polyline(lines,{renderer:gridRenderer,pane:'regionGrid',color:'#8ab8ff',weight:1.1,opacity:.95,interactive:false}).addTo(regionGrid);
+    if(lines.length)L.polyline(lines,{renderer:gridRenderer,pane:'regionGrid',color:'#79a9d8',weight:.75,opacity:gridOpacity(map.getZoom()),interactive:false}).addTo(regionGrid);
     regionGrid.bringToFront();
   }
-  const gridOpacity = z => z >= 8 ? .28 : z >= 6 ? .18 : z >= 4 ? .10 : .06;
+  const gridOpacity = z => z >= 18 ? .035 : z >= 15 ? .045 : z >= 12 ? .06 : z >= 8 ? .09 : z >= 6 ? .12 : z >= 4 ? .08 : .045;
 
   // ---- Veritabanından satılmış alanlar ----
   const soldRects = [];
