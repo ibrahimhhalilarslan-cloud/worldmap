@@ -513,7 +513,7 @@
     if (!btn || btn.disabled) return;
     const action = btn.dataset.action;
     if (action === 'districts-back') { activeRegion=parentRegion; clearSelection(); if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;} if(parentRegion) map.fitBounds(parentRegion.bounds,{padding:[28,28],maxZoom:9}); drawRegionGrid(); info.innerHTML='<h2>'+escapeHtml(parentRegion ? parentRegion.name : 'Bölge')+'</h2><p>Üst bölgeye dönüldü.</p><button class="secondary" data-action="regions-back">İl / bölge listesine dön</button>'; status.textContent='Üst bölge görünümü.'; }
-    if (action === 'regions-back') { activeRegion=countryRegion; parentRegion=null; clearSelection(); if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;} if(activeCountryBounds) map.fitBounds(activeCountryBounds,{padding:[28,28],maxZoom:6}); drawRegionGrid(); info.innerHTML='<h2>'+escapeHtml(countryRegion ? countryRegion.name : 'Ülke')+'</h2><p>Ülke sınırları içinde küçük piksellerden alan seçebilirsin.</p>'; status.textContent='Ülke içi piksel ızgarası etkin.'; }
+    if (action === 'regions-back') { activeRegion=countryRegion; parentRegion=null; clearSelection(); if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;} if(activeCountryBounds) map.fitBounds(activeCountryBounds,{padding:[28,28],maxZoom:6}); drawRegionGrid(); if(activeCountry)loadAdminRegions(activeCountry); info.innerHTML='<h2>'+escapeHtml(countryRegion ? countryRegion.name : 'Ülke')+'</h2><p>Ülke sınırları içinde küçük piksellerden alan seçebilirsin.</p>'; status.textContent='Ülke içi piksel ızgarası etkin.'; }
     if (action === 'clear') { clearSelection(); status.textContent = ''; }
     if (action === 'reserve') {
       if (!db || !selection) return;
@@ -585,6 +585,9 @@
           layer.on('click',e=>{
             if(e.originalEvent)L.DomEvent.stopPropagation(e.originalEvent);
             activeRegion={id:String(id),name:String(name),feature,bounds:layer.getBounds(),level:1}; parentRegion=activeRegion; clearSelection();
+            // Bölge seçildikten sonra tıklanabilir ülke-bölge katmanını kaldır.
+            // Aksi halde her harita dokunuşu aynı poligon click olayına gider ve piksel seçimi çalışmaz.
+            if(adminLayer){map.removeLayer(adminLayer);adminLayer=null;}
             map.fitBounds(activeRegion.bounds,{padding:[30,30],maxZoom:9}); drawRegionGrid();
             status.textContent=name+' alt bölgeleri aranıyor...';
             info.innerHTML='<h2>'+escapeHtml(name)+'</h2><p>Alt idari birimler yükleniyor. Bu sırada üst bölge içinde piksel seçebilirsin.</p><button class="secondary" data-action="regions-back">İl / bölge listesine dön</button>';
@@ -623,6 +626,9 @@
           layer.on('click',e=>{
             if(e.originalEvent)L.DomEvent.stopPropagation(e.originalEvent);
             activeRegion={id:String(id),name:String(name),feature,bounds:layer.getBounds(),level:2,parentId:parent.id};clearSelection();
+            // Alt bölge seçimi tamamlandı; tıklanabilir ADM2 katmanını kaldır ki harita
+            // dokunuşları yeniden piksel seçim olayına ulaşsın.
+            if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;}
             map.fitBounds(activeRegion.bounds,{padding:[30,30],maxZoom:11}); drawRegionGrid();
             status.textContent=name+' seçildi. Alt bölgeye özel piksel alanı etkin.';
             info.innerHTML='<h2>'+escapeHtml(name)+'</h2><p>'+escapeHtml(parent.name)+' içindeki bağımsız alt bölge.</p><p>Bu alanın seçimleri diğer bölgelerden ayrıdır.</p><span class="code">'+escapeHtml(String(id))+'</span><button class="secondary" data-action="districts-back">Üst bölgeye dön</button>';
