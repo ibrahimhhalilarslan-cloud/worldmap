@@ -211,6 +211,8 @@
   // ---- Harita ----
   const worldBounds = [[-85.0511, -180], [85.0511, 180]];
   const map = L.map('map', {preferCanvas: true, minZoom: 2, maxBounds: worldBounds, maxBoundsViscosity: 1}).setView([25, 10], 2);
+  map.createPane('adminRegions').style.zIndex = 410;
+  map.createPane('regionGrid').style.zIndex = 430;
   map.createPane('logos').style.zIndex = 450;
   map.attributionControl.addAttribution('Ülke sınırları: Natural Earth');
 
@@ -313,7 +315,7 @@
         }
       }
     }
-    if(lines.length)L.polyline(lines,{color:'#8ab8ff',weight:1.15,opacity:.82,interactive:false}).addTo(regionGrid);
+    if(lines.length)L.polyline(lines,{pane:'regionGrid',color:'#8ab8ff',weight:1.35,opacity:.95,interactive:false}).addTo(regionGrid);
     // Izgara, il/ilçe poligonlarının dolgu katmanının üstünde görünmeli.
     regionGrid.bringToFront();
   }
@@ -528,7 +530,7 @@
       if(!gr.ok)throw new Error('Bölge haritası indirilemedi.');
       const geo=await gr.json(); if(requestId!==adminRequest||!activeCountry)return;
       if(adminLayer)map.removeLayer(adminLayer);
-      adminLayer=L.geoJSON(geo,{
+      adminLayer=L.geoJSON(geo,{pane:'adminRegions',
         style:{color:'#f8fafc',weight:1.1,opacity:.9,fillColor:'#38bdf8',fillOpacity:.10},
         onEachFeature:(feature,layer)=>{
           const p=feature.properties||{},name=p.shapeName||p.NAME_1||p.name||p.NAME||'İsimsiz bölge',id=p.shapeID||p.shapeISO||`${iso3}-ADM1-${name}`;
@@ -565,7 +567,7 @@
       const children=(geo.features||[]).filter(feature=>{const p=feature.properties||{};return p.ADM1_ID!=null&&String(p.ADM1_ID)===String(parent.id);});
       if(!children.length){status.textContent='Bu bölgede ADM2 verisi bulunamadı; üst bölge içinde piksel seçebilirsin.';return;}
       if(childAdminLayer)map.removeLayer(childAdminLayer);
-      childAdminLayer=L.geoJSON({type:'FeatureCollection',features:children},{
+      childAdminLayer=L.geoJSON({type:'FeatureCollection',features:children},{pane:'adminRegions',
         style:{color:'#fde68a',weight:1.2,opacity:.95,fillColor:'#f59e0b',fillOpacity:.14},
         onEachFeature:(feature,layer)=>{
           const p=feature.properties||{}, name=p.shapeName||p.NAME_2||p.name||p.NAME||'İsimsiz alt bölge', id=p.shapeID||p.shapeISO||parent.id+'-ADM2-'+name;
