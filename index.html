@@ -298,8 +298,11 @@
   // Daha küçük hücreler göster; mobil performans için eksen başına güvenli sınır.
   const MAX_GRID_LINES_PER_AXIS = 220;
   function gridStep(span, screenSpan) {
-    const cellsPerScreenPixel = span / Math.max(1, screenSpan);
-    return Math.max(1, Math.ceil(Math.max(0.5 * cellsPerScreenPixel, span / MAX_GRID_LINES_PER_AXIS)));
+    // Görünen her ızgara karesi, seçimde kullanılan gerçek SNAP hücresiyle
+    // birebir aynı olmalı. Ekrana çok fazla çizgi sığmıyorsa ızgarayı
+    // seyrekleştirip büyük/yanıltıcı kareler çizmek yerine bu zoom'da gizle.
+    const visibleCells = Math.ceil(span / SNAP);
+    return visibleCells <= MAX_GRID_LINES_PER_AXIS ? SNAP : null;
   }
   function drawWorldGrid(){
     grid.clearLayers();
@@ -310,8 +313,9 @@
     const x0=Math.max(0,Math.floor((west+180)/360*GRID)),x1=Math.min(GRID,Math.ceil((east+180)/360*GRID));
     const y0=Math.max(0,Math.floor((180-latToY(north))/360*GRID)),y1=Math.min(GRID,Math.ceil((180-latToY(south))/360*GRID));
     const size=map.getSize(), sx=gridStep(x1-x0,size.x),sy=gridStep(y1-y0,size.y),lines=[];
-    for(let x=Math.floor(x0/sx)*sx;x<=x1;x+=sx)lines.push([[pyToLat(y0),pxToLng(x)],[pyToLat(y1),pxToLng(x)]]);
-    for(let y=Math.floor(y0/sy)*sy;y<=y1;y+=sy)lines.push([[pyToLat(y),pxToLng(x0)],[pyToLat(y),pxToLng(x1)]]);
+    if(!sx||!sy)return;
+    for(let x=Math.floor(x0/SNAP)*SNAP;x<=x1;x+=SNAP)lines.push([[pyToLat(y0),pxToLng(x)],[pyToLat(y1),pxToLng(x)]]);
+    for(let y=Math.floor(y0/SNAP)*SNAP;y<=y1;y+=SNAP)lines.push([[pyToLat(y),pxToLng(x0)],[pyToLat(y),pxToLng(x1)]]);
     if(lines.length)L.polyline(lines,{renderer:gridRenderer,color:'#79a9d8',weight:.75,opacity:gridOpacity(map.getZoom()),interactive:false}).addTo(grid);
   }
   const regionSegmentCache = new WeakMap();
@@ -341,6 +345,7 @@
     const x0=Math.max(0,Math.floor((cw-west)/(east-west)*GRID)),x1=Math.min(GRID,Math.ceil((ce-west)/(east-west)*GRID));
     const y0=Math.max(0,Math.floor((top-latToY(cn))/(top-bottom)*GRID)),y1=Math.min(GRID,Math.ceil((top-latToY(cs))/(top-bottom)*GRID));
     const size=map.getSize(), sx=gridStep(x1-x0,size.x),sy=gridStep(y1-y0,size.y),lines=[];
+    if(!sx||!sy)return;
     function axis(vertical,lo,hi,step){
       for(let pos=Math.floor(lo/step)*step;pos<=hi;pos+=step){
         const hits=[];
@@ -360,7 +365,7 @@
         }
       }
     }
-    axis(true,x0,x1,sx);axis(false,y0,y1,sy);
+    axis(true,x0,x1,SNAP);axis(false,y0,y1,SNAP);
     if(lines.length)L.polyline(lines,{renderer:regionGridRenderer,pane:'regionGrid',color:'#22c7ff',weight:1.25,opacity:.9,interactive:false}).addTo(regionGrid);
     regionGrid.bringToFront();
   }
