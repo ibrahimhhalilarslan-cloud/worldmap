@@ -1,7 +1,13 @@
 -- Switch WorldMap reservations from 10x10 blocks to individual pixels.
--- Existing reservations remain valid because their coordinates are multiples of 10.
+-- Preserve the hardened Edge Function-only reservation path.
 alter table public.pixel_blocks
   drop constraint if exists pixel_blocks_snap_alignment;
+
+alter table public.pixel_blocks
+  drop constraint if exists pixel_blocks_max_area;
+alter table public.pixel_blocks
+  add constraint pixel_blocks_max_area
+  check ((x1 - x0) * (y1 - y0) <= 10000);
 
 create or replace function public.reserve_pixel_block(
   p_region_id text,
@@ -13,14 +19,14 @@ create or replace function public.reserve_pixel_block(
 )
 returns uuid
 language plpgsql
-security definer
-set search_path = public, pg_temp
+security invoker
+set search_path = pg_catalog, public
 as $$
 declare
   new_id uuid;
 begin
-  if p_region_id is null or length(trim(p_region_id)) = 0
-     or p_region_name is null or length(trim(p_region_name)) = 0 then
+  if p_region_id is null or length(trim(p_region_id)) = 0 or length(p_region_id) > 200
+     or p_region_name is null or length(trim(p_region_name)) = 0 or length(p_region_name) > 200 then
     raise exception 'Region information is required';
   end if;
 
@@ -45,15 +51,16 @@ begin
     raise exception 'This pixel area is no longer available';
   end if;
 
+  new_id := gen_random_uuid();
   insert into public.pixel_blocks(
-    region_id,region_name,x0,y0,x1,y1,status,reserved_until
+    id,region_id,region_name,x0,y0,x1,y1,status,reserved_until
   ) values (
-    p_region_id,p_region_name,p_x0,p_y0,p_x1,p_y1,'reserved',now()+interval '15 minutes'
-  ) returning id into new_id;
+    new_id,p_region_id,p_region_name,p_x0,p_y0,p_x1,p_y1,'reserved',now()+interval '15 minutes'
+  );
 
   return new_id;
 end;
 $$;
 
-revoke all on function public.reserve_pixel_block(text,text,integer,integer,integer,integer) from public;
-grant execute on function public.reserve_pixel_block(text,text,integer,integer,integer,integer) to anon, authenticated;
+revoke all on function public.reserve_pixel_block(text,text,integer,integer,integer,integer) from public, anon, authenticated;
+grant execute on function public.reserve_pixel_block(text,text,integer,integer,integer,integer) to service_role;
