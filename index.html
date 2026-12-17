@@ -536,8 +536,8 @@
     const btn = e.target.closest('button[data-action]');
     if (!btn || btn.disabled) return;
     const action = btn.dataset.action;
-    if (action === 'districts-back') { activeRegion=parentRegion; clearSelection(); if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;} if(parentRegion) map.fitBounds(parentRegion.bounds,{padding:[28,28],maxZoom:9}); drawRegionGrid(); info.innerHTML='<h2>'+escapeHtml(parentRegion ? parentRegion.name : 'Bölge')+'</h2><p>Üst bölgeye dönüldü.</p><button class="secondary" data-action="regions-back">İl / bölge listesine dön</button>'; status.textContent='Üst bölge görünümü.'; }
-    if (action === 'regions-back') { activeRegion=countryRegion; parentRegion=null; clearSelection(); if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;} if(activeCountryBounds) map.fitBounds(activeCountryBounds,{padding:[28,28],maxZoom:6}); drawRegionGrid(); if(activeCountry)loadAdminRegions(activeCountry); info.innerHTML='<h2>'+escapeHtml(countryRegion ? countryRegion.name : 'Ülke')+'</h2><p>Ülke sınırları içinde küçük piksellerden alan seçebilirsin.</p>'; status.textContent='Ülke içi piksel ızgarası etkin.'; }
+    if (action === 'districts-back') { gridRevealed=true; activeRegion=parentRegion; clearSelection(); if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;} if(parentRegion) map.fitBounds(parentRegion.bounds,{padding:[28,28],maxZoom:9}); drawRegionGrid(); info.innerHTML='<h2>'+escapeHtml(parentRegion ? parentRegion.name : 'Bölge')+'</h2><p>Üst bölgeye dönüldü.</p><button class="secondary" data-action="regions-back">İl / bölge listesine dön</button>'; status.textContent='Üst bölge görünümü.'; }
+    if (action === 'regions-back') { gridRevealed=true; activeRegion=countryRegion; parentRegion=null; clearSelection(); if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;} if(activeCountryBounds) map.fitBounds(activeCountryBounds,{padding:[28,28],maxZoom:6}); drawRegionGrid(); if(activeCountry)loadAdminRegions(activeCountry); info.innerHTML='<h2>'+escapeHtml(countryRegion ? countryRegion.name : 'Ülke')+'</h2><p>Ülke sınırları içinde küçük piksellerden alan seçebilirsin.</p>'; status.textContent='Ülke içi piksel ızgarası etkin.'; }
     if (action === 'clear') { clearSelection(); status.textContent = ''; }
     if (action === 'reserve') {
       if (!db || !selection) return;
@@ -608,7 +608,7 @@
           layer.on('mouseout',()=>adminLayer&&adminLayer.resetStyle(layer));
           layer.on('click',e=>{
             if(e.originalEvent)L.DomEvent.stopPropagation(e.originalEvent);
-            activeRegion={id:String(id),name:String(name),feature,bounds:layer.getBounds(),level:1}; parentRegion=activeRegion; clearSelection();
+            gridRevealed=true; activeRegion={id:String(id),name:String(name),feature,bounds:layer.getBounds(),level:1}; parentRegion=activeRegion; clearSelection();
             // Bölge seçildikten sonra tıklanabilir ülke-bölge katmanını kaldır.
             // Aksi halde her harita dokunuşu aynı poligon click olayına gider ve piksel seçimi çalışmaz.
             if(adminLayer){map.removeLayer(adminLayer);adminLayer=null;}
@@ -673,7 +673,7 @@
           layer.on('mouseout',()=>childAdminLayer&&childAdminLayer.resetStyle(layer));
           layer.on('click',e=>{
             if(e.originalEvent)L.DomEvent.stopPropagation(e.originalEvent);
-            activeRegion={id:String(id),name:String(name),feature,bounds:layer.getBounds(),level:2,parentId:parent.id};clearSelection();
+            gridRevealed=true; activeRegion={id:String(id),name:String(name),feature,bounds:layer.getBounds(),level:2,parentId:parent.id};clearSelection();
             // Alt bölge seçimi tamamlandı; tıklanabilir ADM2 katmanını kaldır ki harita
             // dokunuşları yeniden piksel seçim olayına ulaşsın.
             if(childAdminLayer){map.removeLayer(childAdminLayer);childAdminLayer=null;}
@@ -722,7 +722,7 @@
           // Ülke bir kez seçildikten sonra alttaki ülke poligonu il/ilçe/piksel
           // dokunuşlarını yeniden yakalayıp seçimi sıfırlamamalı.
           if (activeCountry) return;
-          showCountry(p); activeCountry=p; activeCountryBounds=layer.getBounds();
+          showCountry(p); activeCountry=p; activeCountryBounds=layer.getBounds(); gridRevealed=true;
           // Ülke seçilince dünya ülke poligonlarını haritadan tamamen kaldır.
           // Mobil Leaflet'te görünmez/alt katmandaki poligonlar tıklamayı yutabiliyor;
           // piksel dokunuşlarının doğrudan harita olayına ulaşmasını garanti et.
