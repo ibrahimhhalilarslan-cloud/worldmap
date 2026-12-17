@@ -389,6 +389,7 @@
       <p>Bu alanı satın alma öncesinde 15 dakika ayırtabilirsin. Rezervasyon satış anlamına gelmez.</p>
       <p>Alan kodu:</p>
       <span class="code">${escapeHtml(code)}</span>
+      <div aria-hidden="true" style="position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden"><label>Web sitesi<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
       <div class="btn-row">
         <button data-action="reserve" ${canReserve ? '' : 'disabled'}>${canReserve ? '15 dk alanı ayır' : 'Veritabanı bağlantısı yok'}</button>
         <button class="secondary" data-action="copy">Kodu kopyala</button>
@@ -446,6 +447,18 @@
   });
   map.getContainer().addEventListener('mouseleave', () => map.removeLayer(previewRect));
 
+  async function solveReservationProof(challenge) {
+    for (let nonce = 0; nonce < 10000000; nonce++) {
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(challenge + ':' + nonce)));
+      if (digest[0] === 0 && digest[1] === 0) return String(nonce);
+      if (nonce > 0 && nonce % 1200 === 0) {
+        status.textContent = 'Bot koruması doğrulanıyor...';
+        await new Promise(resolve => setTimeout(resolve, 0));
+      }
+    }
+    throw new Error('Güvenlik doğrulaması tamamlanamadı. Tekrar dene.');
+  }
+
   info.addEventListener('click', async e => {
     const btn = e.target.closest('button[data-action]');
     if (!btn || btn.disabled) return;
@@ -459,20 +472,34 @@
       btn.textContent = 'Ayırtılıyor...';
       const regionId = activeRegion ? String(activeRegion.id) : 'WORLD';
       const regionName = activeRegion ? activeRegion.name : 'Dünya';
-      const result = await db.rpc('reserve_pixel_block', {
-        p_region_id: regionId, p_region_name: regionName,
-        p_x0: selection.x0, p_y0: selection.y0,
-        p_x1: selection.x1, p_y1: selection.y1
-      });
-      if (result.error) {
-        status.textContent = 'Rezervasyon yapılamadı: ' + (result.error.message || 'Bilinmeyen hata');
-        btn.disabled = false;
-        btn.textContent = '15 dk alanı ayır';
-      } else {
-        const reservationId = String(result.data);
+      try {
+        const endpoint = CFG.supabaseUrl.replace(/\\/$/, '') + '/functions/v1/worldmap-reserve';
+        const apiHeaders = { 'apikey': CFG.supabasePublishableKey };
+        const challengeResponse = await fetch(endpoint + '?action=challenge', {headers: apiHeaders});
+        const challengeData = await challengeResponse.json();
+        if (!challengeResponse.ok || !challengeData.challenge) throw new Error(challengeData.error || 'Bot kontrolü başlatılamadı.');
+        const nonce = await solveReservationProof(challengeData.challenge);
+        const honeypot = info.querySelector('input[name="website"]')?.value || '';
+        const reserveResponse = await fetch(endpoint, {
+          method: 'POST',
+          headers: {...apiHeaders, 'Content-Type': 'application/json'},
+          body: JSON.stringify({
+            challenge: challengeData.challenge, nonce, website: honeypot,
+            p_region_id: regionId, p_region_name: regionName,
+            p_x0: selection.x0, p_y0: selection.y0,
+            p_x1: selection.x1, p_y1: selection.y1
+          })
+        });
+        const result = await reserveResponse.json();
+        if (!reserveResponse.ok) throw new Error(result.error || 'Bilinmeyen hata');
+        const reservationId = String(result.reservation_id);
         clearSelection();
         info.innerHTML = '<h2>Alan 15 dakika için ayrıldı</h2><p>Bu işlem ödeme veya satış tamamlandığı anlamına gelmez.</p><p>Rezervasyon kodu:</p><span class="code">' + escapeHtml(reservationId) + '</span>';
-        status.textContent = 'Rezervasyon oluşturuldu. Ödeme henüz alınmadı.';
+        status.textContent = 'Bot kontrolü geçti. Rezervasyon oluşturuldu; ödeme henüz alınmadı.';
+      } catch (error) {
+        status.textContent = 'Rezervasyon yapılamadı: ' + (error.message || 'Lütfen tekrar dene.');
+        btn.disabled = false;
+        btn.textContent = '15 dk alanı ayır';
       }
     }
     if (action === 'copy') {
