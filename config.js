@@ -4,7 +4,7 @@ window.WORLDMAP_CONFIG = {
   currency: '$',           // para birimi simgesi
   paymentLink: '',         // Stripe / iyzico ödeme linkin (https://...). Boşsa satın alma butonu kapalı kalır.
   contactEmail: '',        // Alıcıların sana yazacağı e-posta adresi (isteğe bağlı)
-  snap: 1,                 // seçim birimi: 1 gerçek piksel
+  snap: 1,                 // seçim birimi: 1 / 1000000 gerçek piksel koordinat hücresi
   supabaseUrl: 'https://cwehzqkedjfhgzgtqojw.supabase.co',
   supabasePublishableKey: 'sb_publishable_j47ImS0qCo5xe48Spx35Pg_iSJ0gajQ',
 
