@@ -295,7 +295,8 @@
   // gerçek 1000000'lik hücrelere kadar in, ekranda aşırı çizgi üretme.
   const gridRenderer = L.canvas({padding: 0.25});
   const regionGridRenderer = L.canvas({padding: 0.25, pane: 'regionGrid'});
-  const MAX_GRID_LINES_PER_AXIS = 120;
+  // Daha küçük hücreler göster; mobil performans için eksen başına güvenli sınır.
+  const MAX_GRID_LINES_PER_AXIS = 220;
   function gridStep(span, screenSpan) {
     const cellsPerScreenPixel = span / Math.max(1, screenSpan);
     return Math.max(1, Math.ceil(Math.max(0.5 * cellsPerScreenPixel, span / MAX_GRID_LINES_PER_AXIS)));
