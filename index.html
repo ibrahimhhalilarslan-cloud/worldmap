@@ -613,7 +613,28 @@
       if(!gr.ok)throw new Error('Alt bölge haritası indirilemedi.');
       const geo=await gr.json();
       if(requestId!==childAdminRequest||!activeRegion||activeRegion.id!==parent.id)return;
-      const children=(geo.features||[]).filter(feature=>{const p=feature.properties||{};return p.ADM1_ID!=null&&String(p.ADM1_ID)===String(parent.id);});
+      const parentProps=parent.feature&&parent.feature.properties||{};
+      const parentIds=[parent.id,parentProps.shapeID,parentProps.shapeISO,parentProps.shapeGroup,parentProps.shapeName,parent.name].filter(v=>v!=null).map(v=>String(v).trim().toLowerCase());
+      const children=(geo.features||[]).filter(feature=>{
+        const p=feature.properties||{};
+        // geoBoundaries sürümleri/ülkeleri üst bölge bağlantısını farklı
+        // alanlarda verebildiğinden ID ve ad alanlarını birlikte dene.
+        const refs=[p.ADM1_ID,p.ADM1, p.ADM1_ISO, p.ADM1_CODE, p.ADM1_NAME, p.shapeGroup].filter(v=>v!=null).map(v=>String(v).trim().toLowerCase());
+        if(refs.some(v=>parentIds.includes(v)))return true;
+        // Bazı ADM2 dosyalarında ADM1_ID bulunmaz; bu durumda alt bölgenin
+        // geometrisinden bir iç noktanın seçili üst bölge içinde olup olmadığını dene.
+        const g=feature.geometry;
+        if(!g)return false;
+        const polygons=g.type==='Polygon'?[g.coordinates]:g.type==='MultiPolygon'?g.coordinates:[];
+        for(const poly of polygons){
+          const ring=poly&&poly[0];
+          if(!ring||!ring.length)continue;
+          let x=0,y=0,n=ring.length;
+          for(const point of ring){x+=point[0];y+=point[1];}
+          if(pointInGeometry({lat:y/n,lng:x/n},parent.feature.geometry))return true;
+        }
+        return false;
+      });
       if(!children.length){status.textContent='Bu bölgede ADM2 verisi bulunamadı; üst bölge içinde piksel seçebilirsin.';return;}
       if(childAdminLayer)map.removeLayer(childAdminLayer);
       childAdminLayer=L.geoJSON({type:'FeatureCollection',features:children},{pane:'adminRegions',bubblingMouseEvents:false,
@@ -671,6 +692,9 @@
         const p = f.properties || {};
         layer.bindTooltip(escapeHtml(p.NAME_TR || p.NAME || ''), {sticky: true, direction: 'top', className: 'ctip'});
         layer.on('click', () => {
+          // Ülke bir kez seçildikten sonra alttaki ülke poligonu il/ilçe/piksel
+          // dokunuşlarını yeniden yakalayıp seçimi sıfırlamamalı.
+          if (activeCountry) return;
           showCountry(p); activeCountry=p; activeCountryBounds=layer.getBounds(); const countryName=p.NAME_TR||p.NAME||p.ADMIN||'Ülke'; const countryCode=[p.ADM0_A3,p.ISO_A3_EH,p.ISO_A3,p.SOV_A3].find(v=>v&&/^[A-Z]{3}$/.test(v)&&v!=='-99')||String(countryName).toUpperCase().replace(/[^A-Z0-9]+/g,'-'); countryRegion={id:'COUNTRY:'+countryCode,name:countryName,feature:f,bounds:layer.getBounds(),level:0}; activeRegion=countryRegion; parentRegion=null; clearSelection();
           if(adminLayer){map.removeLayer(adminLayer);adminLayer=null;}
           map.fitBounds(layer.getBounds(),{padding:[28,28],maxZoom:6}); drawRegionGrid(); info.innerHTML='<h2>'+escapeHtml(countryName)+'</h2><p>Ülkenin tamamı küçük ve eşit piksellere bölündü. İstersen doğrudan piksel seçebilir veya il/bölgeye girebilirsin.</p>'; loadAdminRegions(p);
