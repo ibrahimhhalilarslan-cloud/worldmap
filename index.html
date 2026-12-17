@@ -473,7 +473,7 @@
       const regionId = activeRegion ? String(activeRegion.id) : 'WORLD';
       const regionName = activeRegion ? activeRegion.name : 'Dünya';
       try {
-        const endpoint = CFG.supabaseUrl.replace(/\\/$/, '') + '/functions/v1/worldmap-reserve';
+        const endpoint = CFG.supabaseUrl.replace(/\/$/, '') + '/functions/v1/worldmap-reserve';
         const apiHeaders = { 'apikey': CFG.supabasePublishableKey };
         const challengeResponse = await fetch(endpoint + '?action=challenge', {headers: apiHeaders});
         const challengeData = await challengeResponse.json();
